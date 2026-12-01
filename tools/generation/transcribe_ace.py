@@ -9,7 +9,7 @@ import mido
 from scipy.ndimage import median_filter
 from revision_arrange import shape_lead,harmony,quality
 
-ROOT=Path(__file__).resolve().parents[2];LAB=Path(os.environ.get('MUSIC_LAB_DIR',str(ROOT/'data')));ROUND=LAB/'revision-02';SOURCE=ROUND/'ace-audio';DEST=ROUND/'generated'
+ROOT=Path(__file__).resolve().parents[2];LAB=Path(os.environ.get('AI4AY_DATA',os.environ.get('MUSIC_LAB_DIR',str(ROOT/'data'))));ROUND=LAB/'revision-02';SOURCE=ROUND/'ace-audio';DEST=ROUND/'generated'
 
 def write_midi(path,notes,bpm):
     mid=mido.MidiFile(ticks_per_beat=480);track=mido.MidiTrack();mid.tracks.append(track)

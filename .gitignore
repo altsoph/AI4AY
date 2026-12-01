@@ -7,3 +7,6 @@ logs/
 build/
 bootstrap.log
 .cache/
+.env
+.env.*
+!.env.example

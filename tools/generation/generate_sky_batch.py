@@ -52,7 +52,8 @@ def main():
         ident=f'r{int(r)}-sky-{p["theme"]}-1'
         if (dest/(ident+'.json')).exists():print('Keeping',ident,flush=True);continue
         style=copy.deepcopy(p);style.update(id=f'r{int(r)}-sky-{p["theme"]}',source='skytnt',pitchSpan=17,gridBeats=.5,targetBars=p.get('targetBars',8))
-        score,prompt_beats=imported_primer(out/cfg['primerFile'],style) if cfg.get('primerFile') else make_primer(style)
+        primer_file=p.get('primerFile') or cfg.get('primerFile')
+        score,prompt_beats=imported_primer(out/primer_file,style) if primer_file else make_primer(style)
         tokens=model.tokenizer.tokenize(score)[:-1];generate=sampler(model,style);chosen=None
         for attempt in range(args.max_attempts):
             seed=cfg['seedBase']+10000+index*100+attempt;path=trials/f'{ident}-{seed}.json'
@@ -74,13 +75,13 @@ def main():
         if not chosen:missing.append(ident);continue
         record,path=chosen
         style.update(title=p['title']+' · SkyTNT',tags=['SkyTNT',p['key'],f'{style["targetBars"]} тактов'],brief=p['brief']+' Ведущий голос сгенерирован по отдельному нотному зачину; сопровождение добавлено после.')
-        if cfg.get('primerFile'):style.update(seedFile=cfg.get('primerName','uploaded.mid'),seedSha256=hashlib.sha256((out/cfg['primerFile']).read_bytes()).hexdigest())
+        if primer_file:style.update(seedFile=p.get('primerName') or cfg.get('primerName','uploaded.mid'),seedSha256=hashlib.sha256((out/primer_file).read_bytes()).hexdigest())
         result=dict(id=ident,style=style,round=r,variant='A',variantLabel='SkyTNT',seed=record['seed'],temperature=.94,model='skytnt/midi-model-tv2o-medium',modelRevision='0f8f265d4330f4e46527ac2313200254c5757f5f',codeRevision='f504d5cb58f769ab0f2909c679238f6621034573',sampler='fp32; scale/range/eighth-note masks; lead only',promptTicks=0,ppq=480,generatedEvents=record['generatedEvents'],generationSeconds=record['generationSeconds'],durationBeats=record['beats'],notes=[dict(t=round(n['start']*480),duration=round(n['duration']*480),channel=n['channel'],pitch=n['pitch'],velocity=n['velocity']) for n in record['notes']],reviewQC=record['qc'],cadenceEdits=0,adaptationStatus='checked-draft',trialFile=path.name,musicalBrief=p['brief'])
         if not record['qc']['pass']:result['adaptationStatus']='flagged-draft'
         (dest/(ident+'.json')).write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf8')
         (dest/(ident+'-raw.mid')).write_bytes(path.with_suffix('.mid').read_bytes());(dest/(ident+'-primer.mid')).write_bytes(MIDI.score2midi(score))
-        if cfg.get('primerFile'):
-            (dest/(ident+'-seed.mid')).write_bytes((out/cfg['primerFile']).read_bytes())
+        if primer_file:
+            (dest/(ident+'-seed.mid')).write_bytes((out/primer_file).read_bytes())
         print('Selected',ident,flush=True)
     (out/'sky-generation-audit.json').write_text(json.dumps(dict(trials=audit,missing=missing),indent=2),encoding='utf8')
     if missing:raise SystemExit('No QC pass: '+', '.join(missing))

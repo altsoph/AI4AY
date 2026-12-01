@@ -1,9 +1,9 @@
 from pathlib import Path
 import json,os,sys,tempfile,time,unittest
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from musiclab.storage import Library,AppError,atomic_json
-from musiclab.jobs import Jobs
-from musiclab.processes import ManagedProcess
+from ai4ay.storage import Library,AppError,atomic_json
+from ai4ay.jobs import Jobs
+from ai4ay.processes import ManagedProcess
 
 ROOT=Path(__file__).resolve().parents[1]
 
@@ -35,6 +35,7 @@ class DurableState(unittest.TestCase):
     def test_job_lifecycle(self):
         jobs=Jobs(ROOT,self.library,start_worker=False)
         try:
+            jobs.templates.import_examples(0)
             state=jobs.submit(dict(model='both',preset='garden-dance',count=1))
             self.assertEqual(state['requested'],2)
             self.assertEqual(jobs.cancel(state['id'])['status'],'cancelled')
@@ -44,6 +45,26 @@ class DurableState(unittest.TestCase):
             recovered=Jobs(ROOT,self.library,start_worker=False)
             self.assertEqual(recovered.get(state['id'])['status'],'interrupted');recovered.close()
             with self.assertRaises(AppError):jobs.submit(dict(model='both',preset='all',count=3))
+        finally:jobs.close()
+    def test_free_theme_and_template_snapshot(self):
+        jobs=Jobs(ROOT,self.library,start_worker=False)
+        try:
+            self.assertEqual(jobs.presets,[])
+            first=jobs.submit(dict(model='both',title='Space harbour',prompt='A slow piano melody with long rests',description='My own setting'))
+            config=self.library.data/first['config']
+            frozen=config.read_bytes()
+            self.assertEqual(json.loads(frozen)['prompts'][0]['title'],'Space harbour')
+            templates=jobs.templates.save(dict(revision=0,title='Space harbour',prompt='A slow piano melody',bpm=87,key='3:minor',meter='3/4'))
+            ident=templates['saved']
+            self.assertEqual(jobs.presets[0]['bpm'],87)
+            self.assertEqual(Jobs(ROOT,self.library,start_worker=False).presets[0]['theme'],ident)
+            with self.assertRaises(AppError):jobs.templates.save(dict(revision=0,title='Stale',prompt='Wrong'),ident)
+            jobs.templates.save(dict(revision=1,title='Changed',prompt='Different melody'),ident)
+            jobs.templates.delete(ident,2)
+            self.assertEqual(jobs.presets,[])
+            self.assertEqual(config.read_bytes(),frozen)
+            sky=jobs.submit(dict(model='sky',title='My melody'))
+            self.assertEqual(sky['requested'],1)
         finally:jobs.close()
     def test_child_group_stop(self):
         marker=Path(self.tmp.name)/'child-survived'

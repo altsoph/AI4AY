@@ -27,8 +27,8 @@ class Library:
         self.data=Path(data).resolve();self.public=self.data/'public';self.public.mkdir(parents=True,exist_ok=True)
         self.lock=threading.RLock()
         self.manifest_path=self.public/'manifest.json';self.feedback_path=self.data/'feedback.json'
-        if not self.manifest_path.exists():atomic_json(self.manifest_path,dict(format='looking-glass-music-lab',version=1,batch='musiclab-'+uuid.uuid4().hex,tracks=[]))
-        if not self.feedback_path.exists():atomic_json(self.feedback_path,dict(format='looking-glass-music-feedback',version=1,batch=self.manifest()['batch'],tracks={}))
+        if not self.manifest_path.exists():atomic_json(self.manifest_path,dict(format='ai4ay-library',version=1,batch='ai4ay-'+uuid.uuid4().hex,tracks=[]))
+        if not self.feedback_path.exists():atomic_json(self.feedback_path,dict(format='ai4ay-feedback',version=1,batch=self.manifest()['batch'],tracks={}))
         if self.feedback()['batch']!=self.manifest()['batch']:raise ValueError('Library/review identity mismatch')
     def manifest(self):return read_json(self.manifest_path)
     def feedback(self):return read_json(self.feedback_path)
@@ -99,6 +99,7 @@ class Library:
             if config.exists():result.append(('generation/job-config.json',config))
             for name in ['sky-generation-audit.json','ace-transcription-report.json','job.log','primer-input.mid']:
                 if (run/name).is_file():result.append(('generation/'+name,run/name))
+            for path in run.glob('primer-*.mid'):result.append(('generation/'+path.name,path))
             for path in run.glob('ace-attempt-*.json'):result.append(('generation/'+path.name,path))
             for path in (run/'recipe').rglob('*'):
                 if path.is_file():result.append(('generation/recipe/'+path.relative_to(run/'recipe').as_posix(),path))

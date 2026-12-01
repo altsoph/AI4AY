@@ -1,14 +1,14 @@
 """Annotation filters/sorting with browser-only fixtures; never write user reviews."""
 from pathlib import Path
-import hashlib,json
+import os,hashlib,json
 from playwright.sync_api import sync_playwright
 
-ROOT=Path(__file__).resolve().parents[1];BASE='http://127.0.0.1:8878'
-feedback_path=ROOT/'data/feedback.json';before=hashlib.sha256(feedback_path.read_bytes()).hexdigest()
+ROOT=Path(__file__).resolve().parents[1];BASE=os.environ.get('AI4AY_TEST_URL','http://127.0.0.1:8878')
+feedback_path=Path(os.environ.get('AI4AY_TEST_DATA',str(ROOT/'data')))/'feedback.json';before=hashlib.sha256(feedback_path.read_bytes()).hexdigest()
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True)
     context=browser.new_context(viewport=dict(width=1450,height=1150))
-    context.add_init_script("localStorage.setItem('musiclab:language','ru')")
+    context.add_init_script("localStorage.setItem('ai4ay:language','ru')")
     manifest=context.request.get(BASE+'/media/manifest.json').json();tracks=manifest['tracks'];ids=[t['id'] for t in tracks]
     assert len(ids)>=10
     reviews={}
@@ -50,9 +50,9 @@ with sync_playwright() as p:
     choose('sort','updated-asc');assert shown()[:7]==[ids[3],ids[1],ids[2],ids[4],ids[0],ids[6],ids[-1]]
     # Playback navigation follows displayed order, including an out-of-filter selection.
     choose('sort','rating-desc');page.locator('[data-track="'+ids[0]+'"]').click();page.locator('#next').click()
-    assert page.evaluate('window.musicLab.current.id')==ids[-1]
+    assert page.evaluate('window.ai4ay.current.id')==ids[-1]
     choose('decision','reject');assert page.locator('#selection-filter-note').is_visible()
-    page.locator('#next').click();assert page.evaluate('window.musicLab.current.id')==ids[6]
+    page.locator('#next').click();assert page.evaluate('window.ai4ay.current.id')==ids[6]
     page.evaluate('document.querySelector("audio").pause()')
     # A pending edit stays attached to its track while filtering it out of the list.
     page.locator('#comment').fill('Новый комментарий без потерь')

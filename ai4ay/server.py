@@ -54,10 +54,11 @@ def make_server(root,library,jobs,exports,port):
                 if origin and origin!='http://'+host:raise AppError(403,'Origin mismatch')
             path=unquote(urlsplit(self.path).path)
             if self.command in ['GET','HEAD']:
-                if path=='/api/health':return self.json(200,dict(app='MusicLab',ok=True,tracks=len(library.manifest()['tracks']),batch=library.manifest()['batch'],dataDir=str(library.data)))
+                if path=='/api/health':return self.json(200,dict(app='AI4AY',ok=True,tracks=len(library.manifest()['tracks']),batch=library.manifest()['batch'],dataDir=str(library.data)))
                 if path=='/api/feedback':return self.json(200,library.feedback())
                 if path=='/api/jobs':return self.json(200,jobs.all())
                 if path=='/api/settings':return self.json(200,dict(presets=jobs.presets,models={m:(root/('.venv-'+m)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')).exists() for m in ['ace','sky']}))
+                if path=='/api/templates':return self.json(200,jobs.templates.read())
                 if path.startswith('/api/descriptions/'):return self.json(200,library.annotation(path.rsplit('/',1)[1]))
                 match=re.fullmatch(r'/api/jobs/(\d{3,6})(/log)?',path)
                 if match:
@@ -70,12 +71,12 @@ def make_server(root,library,jobs,exports,port):
                         return self.json(200,dict(text=text))
                     return self.json(200,state)
                 if path in ['/','/index.html']:
-                    html=(root/'app/music-lab.html').read_text(encoding='utf8')
+                    html=(root/'app/ai4ay.html').read_text(encoding='utf8')
                     for marker,name in [('WORKBENCH-CONTROLS','workbench-controls.html'),('TRACK-EXPORT','track-export.html'),('METHOD','method.html')]:html=html.replace('<!--'+marker+'-->',(root/'app'/name).read_text(encoding='utf8'))
                     data=html.encode('utf8');self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.send_header('Content-Length',str(len(data)));self.end_headers()
                     if self.command!='HEAD':self.wfile.write(data)
                     return
-                if path in ['/music-lab.js','/music-lab.css','/workbench.js','/workbench.css','/favicon.svg']:return self.file(root/'app'/path[1:])
+                if path in ['/ai4ay.js','/ai4ay.css','/workbench.js','/workbench.css','/favicon.svg']:return self.file(root/'app'/path[1:])
                 if path.startswith('/media/'):
                     name=path[7:]
                     if Path(name).name!=name or '\\' in name or '/' in name:raise AppError(400,'Недопустимое имя файла')
@@ -85,10 +86,15 @@ def make_server(root,library,jobs,exports,port):
                     if not re.fullmatch(r'[A-Za-z0-9._-]+\.(zip|mp3)',name):raise AppError(400,'Недопустимое имя экспорта')
                     return self.file(library.safe_file(name,exports.directory),download=True)
             elif self.command=='PUT':
+                if re.fullmatch(r'/api/templates/[a-zA-Z0-9-]+',path):return self.json(200,jobs.templates.save(self.body(),path.rsplit('/',1)[1]))
                 if path.startswith('/api/feedback/'):return self.json(200,library.save_review(path.rsplit('/',1)[1],self.body()))
                 if path.startswith('/api/descriptions/'):return self.json(200,library.save_annotation(path.rsplit('/',1)[1],self.body()))
             elif self.command=='POST':
                 value=self.body()
+                if path=='/api/templates':return self.json(201,jobs.templates.save(value))
+                if path=='/api/templates/examples':return self.json(200,jobs.templates.import_examples(value.get('revision')))
+                match=re.fullmatch(r'/api/templates/([a-zA-Z0-9-]+)/delete',path)
+                if match:return self.json(200,jobs.templates.delete(match[1],value.get('revision')))
                 if path=='/api/jobs':return self.json(202,jobs.submit(value))
                 match=re.fullmatch(r'/api/jobs/(\d{3,6})/(retry|cancel)',path)
                 if match:return self.json(200,getattr(jobs,match[2])(match[1]))
@@ -99,9 +105,9 @@ def make_server(root,library,jobs,exports,port):
             raise AppError(404,'Не найдено')
         def handle_request(self):
             try:self.dispatch()
-            except (BrokenPipeError,ConnectionResetError):pass
+            except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
             except Exception as error:
                 try:self.json(getattr(error,'status',500),dict(error=str(error)))
-                except (BrokenPipeError,ConnectionResetError):pass
+                except (BrokenPipeError,ConnectionResetError,ConnectionAbortedError):pass
         do_GET=handle_request;do_HEAD=handle_request;do_POST=handle_request;do_PUT=handle_request
     server=ThreadingHTTPServer(('127.0.0.1',port),Handler);server.daemon_threads=True;return server

@@ -1,94 +1,79 @@
-# MusicLab
+# AI4AY
 
-Отдельная локальная мастерская: ACE-Step и SkyTNT, прослушивание, отбор, описания и полный экспорт. Python-сервер и очередь заданий; браузерный интерфейс без сборки. Агенты, облачные музыкальные API и проект игры для работы не нужны.
+Generate music locally with ACE-Step or SkyTNT, adapt it to three AY/YM channels, compare versions and keep the tracks you like.
 
-## Запуск на этом компьютере
+[Русская инструкция](README.ru.md) · [Rated-4 examples](examples/README.md) · [Components and licenses](THIRD_PARTY.md)
 
-Откройте **`run.cmd`**. Он запускает сервер и открывает **http://127.0.0.1:8878/**. Если мастерская уже работает, откроется существующий экземпляр.
+## Run
 
-Или из этой папки:
+On a prepared installation, open **`run.cmd`**, or run:
 
 ```powershell
 python main.py --open
 ```
 
-Интерфейс **EN / RU**, по умолчанию английский. Переключатель языка — вверху справа; выбор запоминается в браузере. Переключение обновляет подписи и сообщения без перезапуска аудио. Исходные названия треков, промпты, комментарии и описания не переводятся и не перезаписываются.
+The interface opens at **http://127.0.0.1:8878/**. English is the default; EN/RU is available in the header. Generation runs on the local machine. No agent or hosted music API is needed.
 
-Другой порт: `python main.py --port 8880 --open`. Завершение сервера — Ctrl+C в его окне. Не запускайте несколько генераторов на одной видеокарте одновременно. Закрытие вкладки не прерывает задание; кнопка «Остановить» прерывает. После остановки или перезапуска можно нажать «Продолжить»: готовые промежуточные файлы используются повторно.
-
-В библиотеку перенесены 61 вариант и все 61 отзыв, включая разметку, появившуюся во время подготовки мастерской. Последняя партия — **10 ACE + 10 SkyTNT** от 1 декабря 2026 года. Идентификаторы, старые записи и отзывы сохранены. Новые партии добавляются, а не заменяют оценённые записи.
-
-В [examples/](examples/README.md) сохранена отдельная подборка **18 треков с оценкой ровно 4**: общий ZIP со всеми материалами и распакованная копия со страницей для прослушивания без сервера.
-
-## Работа в интерфейсе
-
-1. «Создать новую партию»: выберите одну или обе модели, тему, число вариантов. Можно выбрать все десять тем. Лимит одного задания — 40 результатов.
-2. Для ACE доступно свободное музыкальное описание. По умолчанию описания акустические: старинные танцы, английские мелодии и сказочное приключение. Платформа и синтезатор не упоминаются. Изменяемые параметры: темп, тональность, размер, длительность исходной записи (20–90 секунд), seed. Если меняете музыкальные параметры, согласуйте с ними текст описания.
-3. SkyTNT получает **ноты, а не текст**. Есть десять нотных зачинов. Для одной темы можно загрузить свой MIDI до 64 КБ: используются первые четыре такта верхней достаточно длинной мелодической партии, без ударных. Полный исходный MIDI и фактически использованный зачин сохраняются. Выберите соответствующие тональность и размер; это ограничения продолжения, не автоматический анализ загруженного MIDI.
-4. Автоотбор допускает до 3 попыток ACE и до 12 SkyTNT на вариант. Неудачные пробы остаются в папке задания. Без автоотбора сохраняется первая пригодная к обработке проба, включая помеченные сомнительные варианты. Нераспознаваемое аудио всё равно может не дать MIDI/AY.
-5. Задания выполняются последовательно. В панели виден этап, журнал, результат и кнопки остановки/продолжения. Частичный результат обозначается явно.
-6. Слушайте исходную запись ACE, полную AY-аранжировку, ведущую мелодию или YM2149. Оцените 1–5, выберите «Оставить / Доработать / Отвергнуть», добавьте комментарий и, если нужно, временную метку.
-7. Отдельное поле «Описание для сохранения и экспорта» не меняет исходный промпт. Описание и отзыв автоматически записываются на диск. Есть поиск по исходному названию, описанию и запросу, прямая ссылка на вариант. Независимые фильтры позволяют совместить наличие разметки, решение, оценку, наличие и текст комментария. «С разметкой» означает хотя бы одно непустое поле: оценку, решение или комментарий. Сортировка общая для всех вариантов: по баллу, наличию разметки/комментария, решению, времени изменения отзыва или названию. Без оценки/даты — в конце соответствующей сортировки. Стрелки идут по видимому порядку; текущий трек и незавершённый отзыв сохраняются при фильтрации. Условия и порядок запоминаются в браузере для этой библиотеки; «Сбросить фильтры» возвращает всю подборку.
-8. «MP3 текущего звучания» сохраняет выбранную версию. «ZIP всего трека» сохраняет все материалы. Для нескольких треков отметьте «В общий пакет» или нажмите «Добавить оценки 4–5 в пакет», затем «ZIP выбранных».
-
-**Автоотбор не оценивает музыкальный вкус.** Проверяются паузы, повторяемость, отклонения от лада, скачки и некоторые конфликты с басом. Оценки пользователя сохраняются, но модель автоматически на них не обучается. Фрагменты не гарантированно бесшовные; кнопка повтора просто повторяет запись.
-
-## Что находится в ZIP
-
-- Все доступные WAV: исходник ACE, AY, YM2149 и ведущая мелодия.
-- MP3 каждой звуковой версии, с названием и описанием в ID3.
-- MIDI модели / распознанных нот, MIDI трёхканальной аранжировки, нотный зачин и исходный MIDI, если он был входом.
-- YM6 с потоком регистров, 50 Гц, clock 1 773 400 Гц.
-- `track.json`, `description.md`, исходный `prompt.txt`, seed, параметры, версии моделей/кода, автоматические оценки и сведения о распознавании.
-- Ваш отзыв, рейтинг, комментарий, правка описания и их ревизии.
-- Сохранённые промежуточные файлы и попытки этого запроса, включая Basic Pitch MIDI/NPZ/JSON, если применимо; конфигурация и журнал задания.
-- Исходники обработки и точные списки Python-зависимостей в `reproduce/`.
-- Общий `catalog.json` и контрольные суммы всех остальных файлов в `SHA256SUMS.json`.
-
-Архив содержит **имеющиеся** форматы и материалы: у SkyTNT нет исходного аудио ACE, а у ранних импортированных проб могут отсутствовать позднее добавленные журналы. Многогигабайтные веса моделей не дублируются в каждом ZIP; их версии и средства загрузки сохранены. Повтор с тем же seed на другом оборудовании или версии библиотек не обещает побитово одинаковое аудио.
-
-## Данные и резервная копия
-
-`data/public/` — каталог и готовые файлы. `data/revision-NNN/` — задания, промпты, попытки и промежуточные файлы. `data/jobs/` — состояние очереди. `data/feedback.json`, `feedback-history.ndjson`, `descriptions.json` — разметка и описания. `data/exports/` — готовые ZIP и кэш MP3.
-
-Для полной резервной копии сохраните **папку `data/`**; Git её не включает. Для переноса выбранных треков используйте ZIP. Исходники приложения находятся в отдельном Git-репозитории, без remote. Модели — `data/model`, `data/ace`, `data/vendor`; зависимости — `.venv-sky`, `.venv-ace`; вспомогательные исполняемые файлы — `.runtime`.
-
-Сохранение атомарное. При конфликте двух вкладок чужая версия не затирается: локальный текст остаётся, и интерфейс предлагает явно сохранить свою версию. Не удаляйте `data/public/manifest.json` отдельно от отзывов.
-
-## Установка на другом компьютере
-
-Проверено на **Windows, Python 3.11, NVIDIA TITAN RTX 24 ГБ**. Генераторы настроены на CUDA, CPU-режим не реализован. Первый холодный запуск дольше последующих. Прослушивание и экспорт уже созданного работают без загрузки моделей в GPU.
-
-Нужны Python 3.11, `uv`, Git, Node.js, FFmpeg/ffprobe и NVIDIA-драйвер, совместимый с PyTorch CUDA 12.1. Затем:
+On a new Windows machine, install Python 3.11, [uv](https://docs.astral.sh/uv/), Git, Node.js and FFmpeg/ffprobe, then:
 
 ```powershell
+git clone https://github.com/altsoph/AI4AY.git
+cd AI4AY
 python bootstrap.py
 python main.py --open
 ```
 
-Bootstrap создаёт два окружения с закреплёнными зависимостями, скачивает закреплённые версии открытых моделей и копирует Node/FFmpeg в `.runtime`. Установка требует интернета и нескольких гигабайт диска. Генерация после установки работает локально. При перемещении папки на другой компьютер пересоздайте Python-окружения через bootstrap — venv не являются переносимыми.
+Generation requires an NVIDIA GPU and compatible CUDA driver. Tested with Windows, Python 3.11, CUDA 12.1 PyTorch and a TITAN RTX with 24 GB VRAM. CPU generation is not implemented. Bootstrap downloads pinned model versions and creates separate Python environments for ACE and SkyTNT. It needs internet access and several GB of disk space. Playback and exports do not load models into the GPU.
 
-Для первоначального импорта старой мастерской предусмотрено `python bootstrap.py --reuse-from ../DizzyLookingGlass`. Это **миграция при установке**, не зависимость времени выполнения. Веса при возможности используют жёсткие ссылки на том же диске; остальные файлы скопированы. Удаление прежней папки не удаляет новую ссылку на веса.
+`python main.py --port 8880 --open` uses another port. Closing a browser tab does not cancel generation; use the job's Stop button. Interrupted jobs can be resumed.
 
-Python управляет сервером, файлами, генерацией, проверками и экспортом. Node используется как локальный исполнитель уже проверенного JS-синтезатора AY/YM; это не отдельный сервер и не зависимость от игрового плеера. MP3 создаёт FFmpeg.
+## Create and listen
 
-## Проверки и разработка
+- Start with **No template**. Enter your own title and description, choose a model, tempo, key and meter. Themes are not restricted to a built-in list.
+- **ACE-Step** generates audio from the musical description. Basic Pitch transcribes notes; the tool builds a three-channel arrangement.
+- **SkyTNT** continues MIDI, not prose. Upload your own primer (up to 64 KB), use the notes saved in a template, or start with the labelled neutral primer. The first four bars of the highest substantial melodic part are used. Set the matching key and meter.
+- Save the form as a template, update it or delete it. Templates, including uploaded MIDI primers, live in `data/templates.json`. **Add example templates** imports optional starting points; they are editable and are not required for generation.
+- Jobs store a snapshot of their inputs. Editing or removing a template does not change an existing job or generated track.
+- Compare the original ACE recording, AY arrangement, isolated melody and YM2149 version. Review with a rating, keep/revise/reject decision, timestamped comments and an editable description.
+- Filter and sort by rating, decision, comments and review state. Track links preserve the selection. Browser preferences and unfinished edits survive a reload.
+
+Automatic checks flag repetition, gaps, leaps, key violations and some harmony problems. They are not a musical taste score. Generation may retry; intermediate attempts and checks remain available. Loops are playback repeats, not a guarantee of seamless loop points.
+
+## Export and examples
+
+Export the current audio version as MP3, one complete track as ZIP, or a selection as a combined ZIP. Full exports include available WAV/MP3, MIDI, YM6, prompts, model/code revisions, seed and sampler settings, descriptions, reviews, automatic checks, intermediate files and processing sources. SHA-256 covers every archive member. Model weights are referenced, not duplicated. Early imported tracks may lack later-added job logs.
+
+The [example collection](examples/README.md) contains **18 tracks rated exactly 4** from the original review. Its offline EN/RU listening page and full archive are available in [Releases](https://github.com/altsoph/AI4AY/releases/tag/examples-2026-12-01). To download and verify them into this checkout:
 
 ```powershell
+python tools/download_examples.py
+```
+
+Open the printed `index.html` path in a browser. The examples are a frozen export, separate from the editable working library.
+
+## Data and compatibility
+
+Back up **`data/`** for the complete working library, reviews, descriptions, templates, jobs and model receipts. Back up `examples/` for downloaded bundles. These folders' large contents, local runtimes and model weights are excluded from Git. A fresh clone starts with an empty library.
+
+AI4AY was previously called MusicLab. Existing track IDs, library identities and review revisions are unchanged. Legacy browser settings and pending edits are copied into the AI4AY namespace; old copies are retained. Historical job recipes retain their original provenance. A rename does not regenerate music or clear reviews.
+
+Use only one server per data directory. Concurrent review and template changes are checked by revision; a stale tab cannot silently overwrite a newer value. Unfinished text remains available after conflicts.
+
+## Development
+
+Python's standard library runs the HTTP server and job queue. The interface is plain JavaScript. Node runs the audio synthesis scripts; FFmpeg creates MP3 files. Model dependencies are pinned separately in `tools/generation/requirements-*-lock.txt`.
+
+```powershell
+python tools/build_interface.py
 python -m unittest discover -s tests -p test_core.py -v
+python tests/templates_browser.py
 python tests/smoke_browser.py
 python tests/filter_browser.py
 python tests/language_browser.py
 ```
 
-Вторая команда требует Playwright и установленный Chrome, использует отдельную тестовую библиотеку и порт 8882. Проверяет воспроизведение реального аудио, фильтры, сохранение разметки, конфликты, экспорт, MP3/ID3, SHA-256, мобильную ширину и перезапуск. Тестовые материалы остаются в `build/`, рабочие отзывы не изменяются.
+Browser checks use Playwright and installed Chrome. Template checks use an isolated library without model workers; media checks need a prepared local library. Filter/language checks use the running server and intercept review writes. Do not run these browser checks concurrently on the same test ports.
 
-Третья команда проверяет сочетания фильтров, сортировку, переходы по списку, сохранение условий, незавершённые правки и прокрутку. Использует запущенную мастерскую на 8878; отзывы подменяются только в тестовом браузере, записи в рабочую разметку не отправляются.
+`app/player.js` and `app/i18n.js` are bundled into `app/ai4ay.js`; rebuild after edits. `app/workbench.js` contains generation, templates and export controls. Design decisions and references are in [docs/interface-review.md](docs/interface-review.md).
 
-Четвёртая проверяет английский по умолчанию, оба языка, сохранение выбора, статусы и ошибки, непрерывность аудио и сохранность введённых текстов. API записи также подменены только в тестовом браузере.
-
-Исходник проигрывателя интерфейса — `app/player.js`, локализация — `app/i18n.js` и `app/i18n.json`. После изменения этих файлов выполните `python tools/build_interface.py`: он собирает обслуживаемый сервером `app/music-lab.js` без npm и внешних зависимостей. `app/workbench.js` использует тот же модуль локализации. Статические HTML-подписи содержат английский текст и ключи `data-i18n`; тексты и атрибуты обновляются при смене языка, значения полей пользователя остаются прежними.
-
-Фактическая генерация обеими моделями также проверена через очередь: ACE автоматически прошла три попытки до успешного отбора; SkyTNT завершила продолжение, оба трека получили MIDI/YM/WAV. Отдельно через браузер проверены загрузка своего MIDI и генерация по нему: исходный файл сохранился побитово, результат прошёл автоотбор и экспорт. Эти проверки находятся в `build/test-runtime` и не добавлены в пользовательскую подборку из 61 записи.
-
-Источники и лицензии компонентов: [THIRD_PARTY.md](THIRD_PARTY.md).
+Original application code is covered by the repository's MIT license. Imported components retain their own licenses, including the GPL-2.0-or-later YM/LH5 modules; see [THIRD_PARTY.md](THIRD_PARTY.md).

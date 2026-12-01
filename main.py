@@ -1,10 +1,10 @@
 from pathlib import Path
 import argparse,json,threading,urllib.request,webbrowser
-from musiclab.storage import Library
-from musiclab.jobs import Jobs
-from musiclab.exporting import Exporter
-from musiclab.server import make_server
-from musiclab.instance import InstanceLock
+from ai4ay.storage import Library
+from ai4ay.jobs import Jobs
+from ai4ay.exporting import Exporter
+from ai4ay.server import make_server
+from ai4ay.instance import InstanceLock
 
 def main():
     root=Path(__file__).resolve().parent
@@ -12,16 +12,16 @@ def main():
     url=f'http://127.0.0.1:{args.port}/'
     try:
         with urllib.request.urlopen(url+'api/health',timeout=.5) as response:health=json.load(response)
-        if health.get('app')=='MusicLab' and health.get('dataDir')==str(args.data.resolve()):
+        if health.get('app') in {'AI4AY','MusicLab'} and health.get('dataDir')==str(args.data.resolve()):
             if args.open:webbrowser.open(url)
-            print('MusicLab already running:',url);return
+            print('AI4AY already running:',url);return
     except Exception:pass
     instance=InstanceLock(args.data.resolve())
     library=Library(args.data);jobs=Jobs(root,library);exports=Exporter(root,library)
     try:server=make_server(root,library,jobs,exports,args.port)
     except OSError:
         jobs.close();raise SystemExit(f'Port {args.port} is occupied. Choose another: python main.py --port 8880 --open')
-    print('MusicLab:',url,flush=True)
+    print('AI4AY:',url,flush=True)
     if args.open:threading.Timer(.25,lambda:webbrowser.open(url)).start()
     try:server.serve_forever()
     except KeyboardInterrupt:pass

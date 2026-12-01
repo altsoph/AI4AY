@@ -3,10 +3,11 @@ from pathlib import Path
 import hashlib,json,os,shutil,subprocess,sys,tempfile,time,urllib.request,zipfile
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-from musiclab.storage import atomic_json
+from ai4ay.storage import atomic_json
 OUT=ROOT/'build';OUT.mkdir(exist_ok=True)
+SOURCE=Path(os.environ.get('AI4AY_TEST_SOURCE',str(ROOT)))
 data=Path(tempfile.mkdtemp(prefix='qa-library-',dir=OUT));(data/'public').mkdir()
-manifest=json.loads((ROOT/'data/public/manifest.json').read_text(encoding='utf8'))
+manifest=json.loads((SOURCE/'data/public/manifest.json').read_text(encoding='utf8'))
 tracks=[next(t for t in manifest['tracks'] if t.get('round')=='04' and t['source']==source) for source in ['ace-step','skytnt']]
 manifest.update(tracks=tracks,batch='qa-'+data.name,defaultSource='round-04');atomic_json(data/'public/manifest.json',manifest)
 def copy(source,target):
@@ -14,9 +15,9 @@ def copy(source,target):
     try:os.link(source,target)
     except OSError:shutil.copy2(source,target)
 for track in tracks:
-    for name in track['files'].values():copy(ROOT/'data/public'/name,data/'public'/name)
-for path in (ROOT/'data/revision-04').rglob('*'):
-    if path.is_file() and path.parent.name not in ['public','before-publish']:copy(path,data/'revision-04'/path.relative_to(ROOT/'data/revision-04'))
+    for name in track['files'].values():copy(SOURCE/'data/public'/name,data/'public'/name)
+for path in (SOURCE/'data/revision-04').rglob('*'):
+    if path.is_file() and path.parent.name not in ['public','before-publish']:copy(path,data/'revision-04'/path.relative_to(SOURCE/'data/revision-04'))
 base='http://127.0.0.1:8882'
 def start_server():
     log=(data/'server.log').open('a',encoding='utf8')
@@ -31,7 +32,7 @@ process,log=start_server()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='chrome',headless=True)
-        page=browser.new_page(viewport=dict(width=1450,height=1150),accept_downloads=True);page.add_init_script("localStorage.setItem('musiclab:language','ru')");errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        page=browser.new_page(viewport=dict(width=1450,height=1150),accept_downloads=True);page.add_init_script("localStorage.setItem('ai4ay:language','ru')");errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(base);page.wait_for_selector('#listen:not([hidden])');assert page.locator('[data-track]:visible').count()==2
         for track in tracks:
             page.locator('[data-track="'+track['id']+'"]').click()
@@ -78,9 +79,9 @@ try:
                 assert float(probe['format']['duration'])>5
                 if name.startswith(ident+'/'):assert 'туманной' in probe['format']['tags']['comment']
         page.locator('#generator-panel summary').click();page.locator('#gen-preset').select_option('custom')
-        assert page.locator('#gen-model').input_value()=='ace';assert page.locator('#gen-prompt').is_visible()
-        page.screenshot(path=str(OUT/'musiclab-desktop.png'),full_page=False)
-        page.set_viewport_size(dict(width=390,height=844));page.screenshot(path=str(OUT/'musiclab-mobile.png'),full_page=True)
+        assert page.locator('#gen-model').input_value()=='both';assert page.locator('#gen-prompt').is_visible()
+        page.screenshot(path=str(OUT/'ai4ay-desktop.png'),full_page=False)
+        page.set_viewport_size(dict(width=390,height=844));page.screenshot(path=str(OUT/'ai4ay-mobile.png'),full_page=True)
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth'), 'mobile overflow'
         assert not errors,errors
         browser.close()

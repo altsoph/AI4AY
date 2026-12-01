@@ -2,12 +2,13 @@ from pathlib import Path
 import base64,copy,json,os,queue,re,secrets,shutil,subprocess,threading
 from .storage import AppError,atomic_json,read_json,digest,now
 from .processes import ManagedProcess
+from .templates import Templates,new_style,midi_bytes
 
 class Jobs:
     def __init__(self,root,library,start_worker=True):
         self.root=Path(root);self.library=library;self.directory=library.data/'jobs';self.directory.mkdir(exist_ok=True)
         self.lock=threading.RLock();self.queue=queue.Queue();self.stopping=threading.Event();self.current=None;self.process=None
-        self.presets=read_json(self.root/'tools/music_lab/music-r4.json')['prompts']
+        self.templates=Templates(self.root,library.data)
         for path in self.directory.glob('*.json'):
             state=read_json(path)
             if state['status']=='running':state.update(status='interrupted',message='Запуск прерван. Можно продолжить.',updatedAt=now());atomic_json(path,state)
@@ -15,6 +16,8 @@ class Jobs:
         self.thread=threading.Thread(target=self.worker,daemon=True)
         if start_worker:self.thread.start()
     def all(self):return sorted([read_json(p) for p in self.directory.glob('*.json')],key=lambda j:j['id'],reverse=True)
+    @property
+    def presets(self):return self.templates.read()['items']
     def get(self,ident):
         if not re.fullmatch(r'\d{3,6}',ident):raise AppError(400,'Некорректный ID задания')
         state=read_json(self.directory/(ident+'.json'))
@@ -24,7 +27,7 @@ class Jobs:
         with self.lock:
             state=self.get(ident);state.update(values,updatedAt=now());atomic_json(self.directory/(ident+'.json'),state);return state
     def submit(self,request):
-        model=request.get('model','both');preset=request.get('preset','all');count=request.get('count',1)
+        model=request.get('model','both');preset=request.get('preset','custom');count=request.get('count',1)
         for key in ['prompt','title','description']:
             if key in request and not isinstance(request[key],str):raise AppError(400,'Ожидается текст: '+key)
         if model not in ['ace','sky','both'] or type(count)!=int or not 1<=count<=10:raise AppError(400,'Выберите модель и 1–10 вариантов')
@@ -38,14 +41,17 @@ class Jobs:
         if key and (not isinstance(key,str) or not re.fullmatch(r'(?:[0-9]|1[01]):(?:major|minor)',key)):raise AppError(400,'Некорректная тональность')
         if meter and meter not in ['4/4','3/4','6/8','2/4']:raise AppError(400,'Некорректный размер')
         if preset=='custom':
-            if model!='ace':raise AppError(400,'Свободный текст поддерживается моделью ACE; для SkyTNT выберите нотный зачин')
             prompt=request.get('prompt','').strip();title=request.get('title','Новая мелодия').strip()
-            if not 5<=len(prompt)<=3000 or not 1<=len(title)<=160:raise AppError(400,'Нужны название и музыкальное описание')
-            p=copy.deepcopy(self.presets[0]);p.update(id='ace-custom',theme='custom',title=title,brief=request.get('description','').strip()[:10000] or prompt,captions=[prompt]);selected=[p]
+            if (model!='sky' and not 5<=len(prompt)<=3000) or not 1<=len(title)<=160:raise AppError(400,'Нужны название и музыкальное описание')
+            p=new_style();p.update(title=title,brief=request.get('description','').strip()[:10000] or prompt,captions=[prompt]);selected=[p]
         elif preset=='all':selected=copy.deepcopy(self.presets)
         else:
             selected=[copy.deepcopy(p) for p in self.presets if p['theme']==preset]
             if not selected:raise AppError(400,'Неизвестный музыкальный зачин')
+        if not selected:raise AppError(400,'No saved templates. Create one or import the examples.')
+        if len(selected)==1 and model!='ace' and not primer and selected[0].get('primerBase64') and not request.get('clearPrimer'):
+            primer=midi_bytes(selected[0]['primerBase64'])
+            request={**request,'primerName':selected[0].get('primerName','template.mid')}
         if len(selected)*count*(2 if model=='both' else 1)>40:raise AppError(400,'Не более 40 вариантов за одно задание')
         duration=request.get('duration',30)
         if type(duration)!=int or not 20<=duration<=90:raise AppError(400,'Длительность ACE: 20–90 секунд')
@@ -58,6 +64,9 @@ class Jobs:
         for p in selected:
             for v in range(count):
                 item=copy.deepcopy(p)
+                if preset!='all':
+                    if request.get('title','').strip():item['title']=request['title'].strip()[:160]
+                    if 'description' in request:item['brief']=request['description'].strip()[:10000]
                 if count>1:item.update(id=p['id']+'-v'+str(v+1),theme=p['theme']+'-v'+str(v+1),title=p['title']+' / '+str(v+1))
                 if bpm:item['bpm']=bpm
                 if key:
@@ -67,6 +76,9 @@ class Jobs:
                 if preset!='custom' and request.get('prompt','').strip():
                     if len(selected)>1:raise AppError(400,'Свободный текст задаётся для одной темы')
                     item['captions']=[request['prompt'].strip()[:3000]]
+                if model!='sky' and not item['captions'][0].strip():raise AppError(400,'Enter a musical description for ACE')
+                if model!='ace' and item.get('primerBase64') and len(selected)>1:
+                    item['primerFile']='primer-'+item['theme']+'.mid'
                 # The audio must contain the requested phrase before transcription.
                 bar=item['meter'][0]*4/item['meter'][1]
                 item['targetBars']=min(item.get('targetBars',8),max(2,int(duration*item['bpm']/60/bar)-1))
@@ -75,11 +87,14 @@ class Jobs:
             ident=str(max([99,*[int(j['id']) for j in self.all()]])+1)
             run=self.library.data/('revision-'+ident);run.mkdir()
             cfg=dict(round=ident,seedBase=seed,duration=duration,prompts=prompts)
+            for item in prompts:
+                if item.get('primerFile'):(run/item['primerFile']).write_bytes(midi_bytes(item['primerBase64']))
+                item.pop('primerBase64',None)
             if primer:
                 (run/'primer-input.mid').write_bytes(primer);cfg.update(primerFile='primer-input.mid',primerName=str(request.get('primerName','uploaded.mid'))[:160])
             atomic_json(run/'job-config.json',cfg)
             sources={}
-            for folder in ['tools/music_lab','synthesis']:
+            for folder in ['tools/generation','synthesis']:
                 for source in (self.root/folder).iterdir():
                     if source.suffix not in ['.py','.mjs','.js','.json','.txt']:continue
                     relative=source.relative_to(self.root);dest=run/'recipe'/relative;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(source,dest);sources[relative.as_posix()]=digest(source)
@@ -111,9 +126,9 @@ class Jobs:
         return code
     def execute(self,ident):
         state=self.get(ident);run=self.library.data/('revision-'+ident);cfg=read_json(run/'job-config.json')
-        env=dict(os.environ,MUSIC_LAB_DIR=str(self.library.data),PYTHONUTF8='1',MUSIC_BUILD_SOURCE=str(run/'generated'),MUSIC_BUILD_DEST=str(run/'public'),MUSIC_PUBLISH_FAILED='0' if state['autoQC'] else '1')
+        env=dict(os.environ,AI4AY_DATA=str(self.library.data),PYTHONUTF8='1',MUSIC_BUILD_SOURCE=str(run/'generated'),MUSIC_BUILD_DEST=str(run/'public'),MUSIC_PUBLISH_FAILED='0' if state['autoQC'] else '1')
         py=lambda model:self.root/('.venv-'+model)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-        script=lambda name:self.root/'tools/music_lab'/name
+        script=lambda name:self.root/'tools/generation'/name
         if state['model'] in ['ace','both']:
             pending=cfg
             for attempt in range(3 if state['autoQC'] else 1):

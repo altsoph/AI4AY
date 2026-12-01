@@ -1,10 +1,10 @@
 """Both UI languages, live switching, and untouched user content/state."""
 from pathlib import Path
-import hashlib,json
+import os,hashlib,json
 from playwright.sync_api import sync_playwright
 
-ROOT=Path(__file__).resolve().parents[1];BASE='http://127.0.0.1:8878'
-feedback_path=ROOT/'data/feedback.json';before=hashlib.sha256(feedback_path.read_bytes()).hexdigest()
+ROOT=Path(__file__).resolve().parents[1];BASE=os.environ.get('AI4AY_TEST_URL','http://127.0.0.1:8878')
+feedback_path=Path(os.environ.get('AI4AY_TEST_DATA',str(ROOT/'data')))/'feedback.json';before=hashlib.sha256(feedback_path.read_bytes()).hexdigest()
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True)
     # Browser language must not override the requested English default.
@@ -37,7 +37,7 @@ with sync_playwright() as p:
     # All generated UI labels are translated; music metadata is deliberately untouched.
     remaining=page.evaluate("""() => [...document.querySelectorAll('[data-i18n-live], [data-i18n]')].filter(e=>/[\u0400-\u04ff]/.test(e.textContent)&&!['track-title','track-meta'].includes(e.id)).map(e=>[e.id,e.tagName,e.textContent])""")
     assert not remaining,remaining
-    title=page.evaluate('window.musicLab.current.title');track_id=page.evaluate('window.musicLab.current.id')
+    title=page.evaluate('window.ai4ay.current.title');track_id=page.evaluate('window.ai4ay.current.id')
     page.locator('#play').click();page.wait_for_function('document.querySelector("audio").currentTime>.08')
     source=page.evaluate('document.querySelector("audio").src')
     page.evaluate('document.querySelector("audio").currentTime=5;window.mediaReloads=0;document.querySelector("audio").addEventListener("loadedmetadata",()=>window.mediaReloads++)')

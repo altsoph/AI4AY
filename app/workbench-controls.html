@@ -3,7 +3,7 @@
 <form id="generator-form">
 <div class="generator-grid">
 <label><span data-i18n="Модель">Model</span><select id="gen-model"><option value="both">ACE + SkyTNT</option><option data-i18n="ACE · аудио по описанию" value="ace">ACE · text to audio</option><option data-i18n="SkyTNT · продолжение нот" value="sky">SkyTNT · MIDI continuation</option></select></label>
-<label><span data-i18n="Музыкальная тема">Musical theme</span><select id="gen-preset"><option data-i18n="Все 10 тем" value="all">All 10 themes</option></select></label>
+<label><span data-i18n="Шаблон">Template</span><select id="gen-preset"><option data-i18n="Без шаблона" value="custom">No template</option></select></label>
 <label><span data-i18n="Вариантов на тему">Variants per theme</span><input id="gen-count" max="10" min="1" required="" type="number" value="1"/></label>
 <label><span data-i18n="Длительность ACE, секунд">ACE duration, seconds</span><input id="gen-duration" max="90" min="20" required="" type="number" value="30"/></label>
 <label><span data-i18n="Темп, BPM">Tempo, BPM</span><input data-i18n-placeholder="Из темы" id="gen-bpm" max="180" min="60" placeholder="From theme" type="number"/></label>
@@ -11,9 +11,20 @@
 <label><span data-i18n="Размер">Time signature</span><select id="gen-meter"><option data-i18n="Из темы" value="">From theme</option><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option></select></label>
 <label>Seed<input data-i18n-placeholder="Новый случайный" id="gen-seed" max="2000000000" min="0" placeholder="New random seed" type="number"/></label>
 <label class="wide" hidden="" id="gen-midi-wrap"><span data-i18n="MIDI-зачин для SkyTNT (необязательно)">MIDI primer for SkyTNT (optional)</span><input accept=".mid,.midi" id="gen-midi" type="file"/><span class="hint" data-i18n="Первые четыре такта верхней мелодической партии. До 64 КБ. Выберите тему, подходящую тональность и размер.">First four bars of the highest melodic part. Up to 64 KB. Choose a theme and matching key and time signature.</span></label>
-<label class="wide" hidden="" id="gen-title-wrap"><span data-i18n="Название">Title</span><input data-i18n-value="Новая мелодия" id="gen-title" maxlength="160" value="New melody"/></label>
+<label class="wide" id="gen-title-wrap"><span data-i18n="Название">Title</span><input data-i18n-value="Новая мелодия" id="gen-title" maxlength="160" value="New melody"/></label>
 <label class="wide" hidden="" id="gen-prompt-wrap"><span data-i18n="Музыкальное описание для ACE">Musical description for ACE</span><textarea id="gen-prompt" maxlength="3000" rows="4"></textarea></label>
+<label class="wide" id="gen-description-wrap"><span data-i18n="Заметка о теме">Theme note</span><textarea id="gen-description" maxlength="10000" rows="2"></textarea></label>
 </div>
+<p class="hint" id="gen-primer-status"></p>
+<label class="hint" hidden id="clear-primer-wrap"><input type="checkbox" id="clear-primer"/> <span data-i18n="Убрать сохранённый MIDI-зачин">Remove saved MIDI primer</span></label>
+<div class="template-actions">
+<button type="button" id="template-new" data-i18n="Сохранить как шаблон">Save as template</button>
+<button type="button" id="template-update" data-i18n="Обновить шаблон" disabled>Update template</button>
+<button type="button" id="template-delete" data-i18n="Удалить шаблон" disabled>Delete template</button>
+<button type="button" id="template-examples" data-i18n="Добавить примеры тем">Add example templates</button>
+<button type="button" id="template-reload" data-i18n="Обновить список">Reload templates</button>
+</div>
+<p class="status-line" id="template-status" role="status"></p>
 <p class="hint" id="gen-explanation"></p>
 <div class="generator-actions"><button class="primary" data-i18n="Сгенерировать" id="generate" type="submit">Generate</button><label><input checked="" id="gen-qc" type="checkbox"/> <span data-i18n="Автоотбор и повторные попытки">Automatic checks and retries</span></label><span class="hint" data-i18n="Локально; задания выполняются по очереди.">Runs locally, one job at a time.</span></div>
 <p class="status-line" id="generation-status" role="status"></p>

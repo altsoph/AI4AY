@@ -2,7 +2,13 @@ import english from './i18n.json' with {type:'json'};
 // Russian source keys preserve historical API messages; UI defaults to English.
 // tools/build_interface.py inlines this catalog into the served entry point.
 const bindings=new WeakMap();
-let language='en';try{if(localStorage.getItem('musiclab:language')==='ru')language='ru';}catch{}
+const russian=new Map(Object.entries(english).filter(([key])=>/[А-Яа-яЁё]/.test(key)).map(([key,value])=>[value,key]));
+// Copy legacy preferences once; keep the originals for older open tabs.
+try{for(const key of Object.keys(localStorage)){
+ const next=key.startsWith('musiclab:')?'ai4ay:'+key.slice(9):key.startsWith('looking-glass:music-review:')?'ai4ay:music-review:'+key.slice('looking-glass:music-review:'.length):null;
+ if(next&&localStorage.getItem(next)===null)localStorage.setItem(next,localStorage.getItem(key));
+}}catch{}
+let language='en';try{if(localStorage.getItem('ai4ay:language')==='ru')language='ru';}catch{}
 export const getLanguage=()=>language;
 const escape=value=>value.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 const templates=Object.entries(english).filter(([key])=>/[А-Яа-яЁё]/.test(key)&&/\{\w+\}/.test(key)).map(([key,value])=>{
@@ -17,7 +23,7 @@ export function t(key,params={}){
   if(Object.hasOwn(english,key))result=english[key];
   else if(Object.hasOwn(english,key.trim()))result=key.replace(key.trim(),english[key.trim()]);
   else for(const entry of templates){const match=key.match(entry.pattern);if(match){result=entry.value;params={...Object.fromEntries(entry.names.map((name,i)=>[name,['error','stage'].includes(name)?t(match[i+1]):match[i+1]])),...params};break;}}
- }
+ }else if(russian.has(key))result=russian.get(key);
  return result.replace(/\{(\w+)\}/g,(token,name)=>Object.hasOwn(params,name)?String(typeof params[name]==='function'?params[name]():params[name]):token);
 }
 function paint(element,binding){const value=t(binding.key,binding.params);if(binding.attr)element.setAttribute(binding.attr,value);else element.textContent=value;}
@@ -36,7 +42,7 @@ function apply(){
  for(const element of document.querySelectorAll('[data-i18n-live]'))for(const binding of bindings.get(element)?.values()||[])paint(element,binding);
  const selector=document.getElementById('ui-language');if(selector)selector.value=language;
 }
-export function setLanguage(value){if(!['en','ru'].includes(value))return;language=value;try{localStorage.setItem('musiclab:language',language);}catch{}apply();window.dispatchEvent(new CustomEvent('musiclab:language',{detail:language}));}
+export function setLanguage(value){if(!['en','ru'].includes(value))return;language=value;try{localStorage.setItem('ai4ay:language',language);}catch{}apply();window.dispatchEvent(new CustomEvent('ai4ay:language',{detail:language}));}
 for(const element of document.querySelectorAll('[data-i18n-value]'))element.addEventListener('input',()=>element.dataset.i18nDirty='true');
 document.getElementById('ui-language')?.addEventListener('change',event=>setLanguage(event.target.value));
 apply();

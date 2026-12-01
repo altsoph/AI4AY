@@ -27,7 +27,7 @@ class Exporter:
         return out
     def archive(self,ids):
         if not isinstance(ids,list) or not ids or len(ids)>200 or not all(isinstance(i,str) for i in ids) or len(set(ids))!=len(ids):raise AppError(400,'Выберите от 1 до 200 разных треков')
-        tracks=[self.library.track(ident) for ident in ids];feedback=self.library.feedback();out=self.directory/('musiclab-'+uuid.uuid4().hex[:12]+'.zip');temp=out.with_suffix('.tmp')
+        tracks=[self.library.track(ident) for ident in ids];feedback=self.library.feedback();out=self.directory/('ai4ay-'+uuid.uuid4().hex[:12]+'.zip');temp=out.with_suffix('.tmp')
         annotations={ident:self.library.annotation(ident) for ident in ids}
         all_hashes={};exported=[]
         def encoded(value):return json.dumps(value,ensure_ascii=False,indent=2).encode('utf8')
@@ -37,13 +37,13 @@ class Exporter:
                 def add_file(name,path):
                     if name in all_hashes:return
                     z.write(path,name);all_hashes[name]=digest(path)
-                for folder in ['tools/music_lab','synthesis','musiclab','licenses']:
+                for folder in ['tools/generation','presets','synthesis','ai4ay','licenses']:
                     for path in (self.root/folder).iterdir():
                         if path.suffix in ['.py','.mjs','.js','.json','.txt']:add_file('reproduce/'+folder+'/'+path.name,path)
-                for name in ['README.md','THIRD_PARTY.md','main.py','bootstrap.py','package.json']:
+                for name in ['README.md','README.ru.md','THIRD_PARTY.md','LICENSE','main.py','bootstrap.py','package.json']:
                     if (self.root/name).exists():add_file('reproduce/'+name,self.root/name)
                 for name in ['model/provenance.json','ace/model-provenance.json']:
-                    if (self.root/'data'/name).exists():add_file('reproduce/model-receipts/'+name,self.root/'data'/name)
+                    if (self.library.data/name).exists():add_file('reproduce/model-receipts/'+name,self.library.data/name)
                 for track in tracks:
                     ident=track['id'];prefix=ident+'/';description=annotations[ident]['description'].strip() or track.get('brief','');review=feedback['tracks'].get(ident,{})
                     add_bytes(prefix+'track.json',encoded(track));add_bytes(prefix+'description.md',('# '+track['title']+'\n\n'+description+'\n').encode('utf8'))
@@ -51,14 +51,14 @@ class Exporter:
                     prompt=track.get('promptCaption') or 'SkyTNT receives the MIDI primer, not this descriptive text.\n\n'+track.get('brief','')
                     add_bytes(prefix+'prompt.txt',prompt.encode('utf8'))
                     add_bytes(prefix+'auto-evaluation.json',encoded(dict(reviewQC=track.get('reviewQC'),transcription=track.get('transcription'),audioChecks=track.get('stats'),cadenceEdits=track.get('cadenceEdits'))))
-                    add_bytes(prefix+'provenance.json',encoded(dict(model=track.get('model'),modelRevision=track.get('modelRevision'),codeRevision=track.get('codeRevision'),seed=track.get('seed'),sampler=track.get('sampler'),ayumi=track.get('ayumi'),tool='MusicLab',exportedAt=now())))
+                    add_bytes(prefix+'provenance.json',encoded(dict(model=track.get('model'),modelRevision=track.get('modelRevision'),codeRevision=track.get('codeRevision'),seed=track.get('seed'),sampler=track.get('sampler'),ayumi=track.get('ayumi'),tool='AI4AY',exportedAt=now())))
                     for role,name in track['files'].items():add_file(prefix+'media/'+name,self.library.safe_file(name,self.library.public))
                     for mode in ['original','ayumi','lead','audio']:
                         if mode in track['files']:add_file(prefix+'media/'+ident+'-'+mode+'.mp3',self.mp3(ident,mode,description))
                     for name,path in self.library.artifacts(track):add_file(prefix+name,path)
                     exported.append(dict(id=ident,title=track['title'],description=description,review=review))
-                add_bytes('catalog.json',encoded(dict(format='musiclab-export',version=1,exportedAt=now(),tracks=exported)))
-                add_bytes('README.txt',('MusicLab export\nEach track includes media, descriptions, generation inputs, provenance, internal checks and review.\nOriginal model weights are identified by revision; they are not audio assets.\nSHA256SUMS.json covers every other archive member.\n').encode())
+                add_bytes('catalog.json',encoded(dict(format='ai4ay-export',version=1,exportedAt=now(),tracks=exported)))
+                add_bytes('README.txt',('AI4AY export\nEach track includes media, descriptions, generation inputs, provenance, internal checks and review.\nOriginal model weights are identified by revision; they are not audio assets.\nSHA256SUMS.json covers every other archive member.\n').encode())
                 z.writestr('SHA256SUMS.json',encoded(all_hashes))
             os.replace(temp,out)
         finally:temp.unlink(missing_ok=True)

@@ -1,6 +1,6 @@
 # Components and provenance
 
-MusicLab keeps model generation local. Pinned upstream sources are installed by `bootstrap.py`; licenses remain in each vendor checkout. No third-party model is represented as an original MusicLab model.
+AI4AY keeps model generation local. Pinned upstream sources are installed by `bootstrap.py`; licenses remain in each vendor checkout. No third-party model is represented as an original AI4AY model.
 
 | Component | Source / pinned version | Terms / role |
 |---|---|---|
@@ -14,6 +14,6 @@ MusicLab keeps model generation local. Pinned upstream sources are installed by 
 
 The complete source of the adapted YM/LH5 modules is included, with the original GPL text in `licenses/stsound-GPL.txt`. These modules were copied from the existing pure-JavaScript player into this standalone tool; no running game engine is required. Ayumi and model licenses are also copied into `licenses/` for the prepared distribution.
 
-FFmpeg/ffprobe and Node are copied from the local installation during bootstrap. Their build-specific licenses and corresponding upstream source obligations remain applicable; copying the executable is not a relicensing. The prepared FFmpeg build configuration is recorded in `licenses/ffmpeg-build.txt`. Python package versions are in `tools/music_lab/requirements-*-lock.txt`; installed package metadata retains package licenses.
+FFmpeg/ffprobe and Node are copied from the local installation during bootstrap. Their build-specific licenses and corresponding upstream source obligations remain applicable; copying the executable is not a relicensing. The prepared FFmpeg build configuration is recorded in `licenses/ffmpeg-build.txt`. Python package versions are in `tools/generation/requirements-*-lock.txt`; installed package metadata retains package licenses.
 
 Imported MIDI seeds, descriptions and generated media retain their provenance. This tool does not confer new rights to redistribute third-party seeds. Models' license notices do not guarantee that any particular generated output is exclusive or unrestricted. Original and processed audio remain separate artifacts.

@@ -9,7 +9,7 @@ import hashlib
 import re
 sys.stdout.reconfigure(encoding='utf-8');sys.stderr.reconfigure(encoding='utf-8')
 
-ROOT=Path(__file__).resolve().parents[2];RUNTIME=ROOT/'data';LAB=Path(os.environ.get('MUSIC_LAB_DIR',str(RUNTIME)));VENDOR=RUNTIME/'vendor/ACE-Step-1.5'
+ROOT=Path(__file__).resolve().parents[2];RUNTIME=ROOT/'data';LAB=Path(os.environ.get('AI4AY_DATA',os.environ.get('MUSIC_LAB_DIR',str(RUNTIME))));VENDOR=RUNTIME/'vendor/ACE-Step-1.5'
 os.environ.update(USE_TF='0',USE_FLAX='0',HF_HUB_OFFLINE='1',TOKENIZERS_PARALLELISM='false',ACESTEP_CHECKPOINTS_DIR=str(RUNTIME/'ace/checkpoints'),PYTHONUTF8='1')
 sys.path.insert(0,str(VENDOR))
 import torch

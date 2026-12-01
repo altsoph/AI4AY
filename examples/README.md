@@ -1,10 +1,12 @@
 # Example collections
 
-**[Rated 4 — 1 December 2026](rated-4-2026-12-01/index.html)**: 18 tracks (7 ACE, 11 SkyTNT), selected by an exact user rating of 4 from all current batches.
+**[Rated 4 — 1 December 2026](ai4ay-rated-4-2026-12-01/index.html)**: 18 tracks (7 ACE, 11 SkyTNT), selected by an exact user rating of 4 from the original review.
 
 Open the linked `index.html` directly in a browser to listen offline. The page starts in English and offers Russian. Titles, descriptions and review comments retain their original wording.
 
-The adjacent **`rated-4-2026-12-01.zip`** is a complete portable copy: all available audio versions and MP3, MIDI, YM, prompts, generation parameters, provenance, internal evaluations, reviews and processing sources. Its contents are also unpacked in `rated-4-2026-12-01/`. Model weights are not duplicated; older tracks may lack later-added job logs.
+The adjacent **`ai4ay-rated-4-2026-12-01.zip`** is a complete portable copy: all available audio versions and MP3, MIDI, YM, prompts, generation parameters, provenance, internal evaluations, reviews and processing sources. Its contents are also unpacked in `ai4ay-rated-4-2026-12-01/`. Model weights are not duplicated; older tracks may lack later-added job logs.
+
+Get the bundle from [GitHub Releases](https://github.com/altsoph/AI4AY/releases/tag/examples-2026-12-01), or run `python tools/download_examples.py` from the project root. The downloader checks the archive SHA-256 against [release.json](release.json), verifies all extracted files and preserves an existing modified copy.
 
 These are frozen examples, independent of changes in the working library. Binary exports are stored locally, outside Git; include this folder when copying or backing up the workshop.
 

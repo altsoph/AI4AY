@@ -50,7 +50,7 @@ def melodic_path(notes,low=60,high=88):
 def main():
     global SOURCE
     parser=argparse.ArgumentParser();parser.add_argument('--round',default='02',type=str);args=parser.parse_args()
-    SOURCE=Path(os.environ.get('MUSIC_LAB_DIR',str(ROOT/'data')))/('revision-'+args.round)/'ace-audio'
+    SOURCE=Path(os.environ.get('AI4AY_DATA',os.environ.get('MUSIC_LAB_DIR',str(ROOT/'data'))))/('revision-'+args.round)/'ace-audio'
     sys.stdout.reconfigure(encoding='utf8')
     model=Model(ICASSP_2022_MODEL_PATH)
     provenance=dict(package=importlib.metadata.version('basic-pitch'),runtime='ONNX CPU',modelSha256=hashlib.sha256(Path(ICASSP_2022_MODEL_PATH).read_bytes()).hexdigest())

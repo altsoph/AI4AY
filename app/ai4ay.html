@@ -1,18 +1,18 @@
 <!DOCTYPE html>
 
 <html lang="en">
-<head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>MusicLab</title><link href="/favicon.svg" rel="icon"/><link href="/music-lab.css" rel="stylesheet"/><link href="/workbench.css" rel="stylesheet"/></head>
+<head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><title>AI4AY</title><link href="/favicon.svg" rel="icon"/><link href="/ai4ay.css" rel="stylesheet"/><link href="/workbench.css" rel="stylesheet"/></head>
 <body>
-<header class="masthead"><div><div class="eyebrow" data-i18n="ЛОКАЛЬНАЯ МУЗЫКАЛЬНАЯ МАСТЕРСКАЯ">LOCAL MUSIC WORKSHOP</div><h1>MusicLab</h1><p data-i18n="Генерация, прослушивание, отбор и экспорт.">Generate, listen, review and export.</p></div><div class="header-tools"><div class="chip">ACE + SkyTNT<span data-i18n="Аудио · MIDI · AY / YM">Audio · MIDI · AY / YM</span></div><label class="language-switch"><span data-i18n="Язык">Language</span> <select aria-label="Language / Язык" id="ui-language"><option value="en">EN</option><option value="ru">RU</option></select></label></div></header>
+<header class="masthead"><h1>AI4AY</h1><span class="app-purpose" data-i18n="Музыка для AY">Music for AY</span><div class="header-tools"><a href="https://github.com/altsoph/AI4AY" target="_blank" rel="noreferrer">GitHub</a><label class="language-switch"><span data-i18n="Язык">Language</span><select aria-label="Language / Язык" id="ui-language"><option value="en">EN</option><option value="ru">RU</option></select></label></div></header>
 <main>
-<div class="intro"><p><strong data-i18n="Загружаем подборку…" id="summary">Loading the library…</strong><br/><span data-i18n="Выберите вариант, сравните звучание и сохраните понравившееся.">Choose a track, compare versions and save your favourites.</span></p><div class="export"><span id="review-count"></span><button data-i18n="Скачать отзывы JSON" disabled="" id="export">Download reviews as JSON</button></div></div>
+<div class="intro"><p><strong data-i18n="Загружаем подборку…" id="summary">Loading the library…</strong></p><div class="export"><span id="review-count"></span><button data-i18n="Скачать отзывы JSON" disabled="" id="export">Download reviews as JSON</button></div></div>
 <p hidden="" id="error" role="alert"></p>
 <!--WORKBENCH-CONTROLS-->
 <div class="workspace">
 <section aria-label="Track variants" class="catalog" data-i18n-aria-label="Варианты мелодий" id="catalog"><div aria-label="Collection" class="catalog-filter" data-i18n-aria-label="Подборка" role="group"><button aria-pressed="true" data-i18n="Все" data-source="all">All</button><button aria-pressed="false" data-source="ace-step">ACE</button><button aria-pressed="false" data-source="skytnt">SkyTNT</button></div></section>
 <section aria-label="Player and review" class="listen" data-i18n-aria-label="Прослушивание и отзыв" hidden="" id="listen">
-<div class="player-top"><span class="eyebrow" data-i18n="СЕЙЧАС ВЫБРАНО">SELECTED TRACK</span><button class="quiet" data-i18n="Ссылка на вариант" id="copy-link">Copy track link</button></div>
-<h2 id="track-title"></h2><p class="muted" data-i18n="Выбранный трек сейчас скрыт фильтрами; прослушивание и отзыв доступны." hidden="" id="selection-filter-note">The selected track is hidden by the filters. You can still listen and review it.</p><p class="muted" id="track-meta"></p><p class="muted" id="source-note"></p>
+<div class="player-top"><span class="eyebrow" data-i18n="СЕЙЧАС ВЫБРАНО">Selected track</span><button class="quiet" data-i18n="Ссылка на вариант" id="copy-link">Copy track link</button></div>
+<h2 id="track-title"></h2><p class="muted" data-i18n="Выбранный трек сейчас скрыт фильтрами; прослушивание и отзыв доступны." hidden="" id="selection-filter-note">The selected track is hidden by the filters. You can still listen and review it.</p><p class="muted" id="track-meta"></p>
 <div class="roll-wrap"><canvas aria-label="Notes for three channels" data-i18n-aria-label="Ноты трёх каналов" id="roll"></canvas><div class="playhead" id="playhead"></div></div>
 <div class="legend"><span data-i18n="● Мелодия">● Melody</span><span data-i18n="● Сопровождение">● Accompaniment</span><span data-i18n="● Бас">● Bass</span></div>
 <div class="transport"><button aria-label="Previous track" data-i18n-aria-label="Предыдущий вариант" data-i18n-title="Предыдущий вариант" id="prev" title="Previous track">←</button><button class="primary" data-i18n="▶ Слушать" id="play">▶ Play</button><button aria-label="Next track" data-i18n-aria-label="Следующий вариант" data-i18n-title="Следующий вариант" id="next" title="Next track">→</button><label class="loop"><input checked="" id="loop" type="checkbox"/> <span data-i18n="По кругу">Loop</span></label></div>
@@ -21,18 +21,18 @@
 <div class="renderer-row"><label data-i18n="Звучание" for="renderer">Audio version</label><select id="renderer"><option value="ayumi">AY-3-8910 · Ayumi</option><option data-i18n="Только мелодия · AY" disabled="" value="lead">Melody only · AY</option><option data-i18n="YM2149 · игровой плеер" value="audio">YM2149 · game player</option><option data-i18n="Исходное аудио ACE" disabled="" value="original">Original ACE audio</option></select></div>
 <details class="downloads" hidden="" id="prompt-details"><summary data-i18n="Точный запрос ACE">Exact ACE prompt</summary><p id="prompt-caption"></p><p id="prompt-source"></p></details>
 <p class="audio-status" id="audio-status" role="status"></p>
-<fieldset class="review"><legend data-i18n="Что делаем с этой версией?">What should we do with this version?</legend><div class="decisions" id="decisions"><button aria-pressed="false" data-decision="keep" data-i18n="Оставить">Keep</button><button aria-pressed="false" data-decision="revise" data-i18n="Доработать">Revise</button><button aria-pressed="false" data-decision="reject" data-i18n="Отвергнуть">Reject</button></div>
+<fieldset class="review"><legend data-i18n="Что делаем с этой версией?">Decision</legend><div class="decisions" id="decisions"><button aria-pressed="false" data-decision="keep" data-i18n="Оставить">Keep</button><button aria-pressed="false" data-decision="revise" data-i18n="Доработать">Revise</button><button aria-pressed="false" data-decision="reject" data-i18n="Отвергнуть">Reject</button></div>
 <div class="rating-row"><span data-i18n="Насколько нравится" id="rating-label">Your rating</span><div aria-labelledby="rating-label" class="ratings" id="ratings" role="group"><button aria-pressed="false" data-rating="1">1</button><button aria-pressed="false" data-rating="2">2</button><button aria-pressed="false" data-rating="3">3</button><button aria-pressed="false" data-rating="4">4</button><button aria-pressed="false" data-rating="5">5</button></div></div>
 <div class="comment-label"><label data-i18n="Комментарий" for="comment">Comment</label><button class="quiet" data-i18n="+ Метка времени" id="timestamp">+ Timestamp</button></div>
 <textarea data-i18n-placeholder="Что оставить или изменить: мелодию, темп, настроение, резкость звука? Для какой зоны подходит?" id="comment" maxlength="10000" placeholder="What should stay or change: melody, tempo, mood, harshness? Where could this track fit?" rows="4"></textarea>
 <div class="save-row"><span id="save-status" role="status"></span><button class="quiet" data-i18n="Повторить сохранение" hidden="" id="retry">Retry saving</button></div>
 </fieldset>
 <!--TRACK-EXPORT-->
-<details class="downloads"><summary data-i18n="Скачать музыку и посмотреть параметры">Download music and inspect parameters</summary><div id="downloads"></div><p id="parameters"></p><p id="track-method"></p></details>
+<details class="downloads"><summary data-i18n="Скачать музыку и посмотреть параметры">Download music and inspect parameters</summary><div id="downloads"></div><p id="parameters"></p><p id="track-method"></p><p class="muted" id="source-note"></p></details>
 </section>
 </div>
 <!--METHOD-->
 </main>
-<footer><span data-i18n="Музыкальные пробы · 2026-12-01 ·">Music sketches · 2026-12-01 ·</span> <span data-i18n="Мелодия → MIDI → AY" id="footer-model">Melody → MIDI → AY</span></footer>
-<audio id="audio" preload="metadata"></audio><script src="/music-lab.js" type="module"></script>
+<footer>AI4AY <span data-i18n="Мелодия → MIDI → AY" id="footer-model">Melody → MIDI → AY</span></footer>
+<audio id="audio" preload="metadata"></audio><script src="/ai4ay.js" type="module"></script>
 <script src="/workbench.js" type="module"></script></body></html>

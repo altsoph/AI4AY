@@ -46,7 +46,7 @@ def main():
         env=ROOT/('.venv-'+model)
         if not env.exists():subprocess.run(['uv','venv','--python','3.11',str(env)],check=True)
         python=env/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-        lines=(ROOT/'tools/music_lab'/f'requirements-{model}-lock.txt').read_text(encoding='utf8').splitlines()
+        lines=(ROOT/'tools/generation'/f'requirements-{model}-lock.txt').read_text(encoding='utf8').splitlines()
         cuda=[line for line in lines if line.startswith(('torch==','torchaudio=='))]
         if args.reuse_from:
             wheel=next((args.reuse_from.resolve()/'local/music-lab/wheels').glob('torch-2.5.1+cu121-cp311-cp311-win_amd64.whl'),None)
@@ -62,7 +62,7 @@ def main():
         if not target.exists():subprocess.run(['git','clone',url,str(target)],check=True);subprocess.run(['git','-C',str(target),'checkout',commit],check=True)
     for model,script in [('sky','download_model.py'),('ace','download_ace.py')]:
         python=ROOT/('.venv-'+model)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-        subprocess.run([str(python),str(ROOT/'tools/music_lab'/script)],cwd=ROOT,check=True)
+        subprocess.run([str(python),str(ROOT/'tools/generation'/script)],cwd=ROOT,check=True)
     print('Ready. Run: python main.py --open',flush=True)
 
 if __name__=='__main__':main()

@@ -15,5 +15,5 @@ class InstanceLock:
                 import fcntl
                 fcntl.flock(self.handle,fcntl.LOCK_EX|fcntl.LOCK_NB)
         except OSError:
-            self.handle.close();raise SystemExit('This library is already open in another MusicLab server. Reuse its address or choose a separate --data folder.')
+            self.handle.close();raise SystemExit('This library is already open in another AI4AY server. Reuse its address or choose a separate --data folder.')
     def close(self):self.handle.close()

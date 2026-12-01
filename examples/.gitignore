@@ -1,3 +1,5 @@
 # Exported audio, intermediate files and complete archives stay on disk.
 *.zip
+*.tmp
+*.download
 */
