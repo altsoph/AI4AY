@@ -43,6 +43,8 @@ with tempfile.TemporaryDirectory() as tmp:
             page.locator('#template-update').click()
             page.wait_for_function("document.querySelector('#gen-primer-status').textContent.includes('my-primer.mid')")
             assert base64.b64decode(jobs.presets[0]['primerBase64'])==midi
+            page.reload();page.wait_for_function("document.querySelector('#gen-primer-status').textContent.includes('my-primer.mid')")
+            assert page.locator('#gen-midi').evaluate('(input)=>input.files.length')==0
             page.locator('#generate').click();page.wait_for_function("document.querySelector('#generation-status').textContent.includes('100')")
             job=jobs.get('100');cfg=json.loads((library.data/job['config']).read_text(encoding='utf8'))
             assert job['requested']==2 and cfg['prompts'][0]['title']=='Station after rain'
