@@ -1,34 +1,34 @@
 <details class="workbench" id="generator-panel">
- <summary>Создать новую партию</summary>
- <form id="generator-form">
-  <div class="generator-grid">
-   <label>Модель<select id="gen-model"><option value="both">ACE + SkyTNT</option><option value="ace">ACE · аудио по описанию</option><option value="sky">SkyTNT · продолжение нот</option></select></label>
-   <label>Музыкальная тема<select id="gen-preset"><option value="all">Все 10 тем</option></select></label>
-   <label>Вариантов на тему<input id="gen-count" type="number" min="1" max="10" value="1" required></label>
-   <label>Длительность ACE, секунд<input id="gen-duration" type="number" min="20" max="90" value="30" required></label>
-   <label>Темп, BPM<input id="gen-bpm" type="number" min="60" max="180" placeholder="Из темы"></label>
-   <label>Тональность<select id="gen-key"><option value="">Из темы</option></select></label>
-   <label>Размер<select id="gen-meter"><option value="">Из темы</option><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option></select></label>
-   <label>Seed<input id="gen-seed" type="number" min="0" max="2000000000" placeholder="Новый случайный"></label>
-   <label class="wide" id="gen-midi-wrap" hidden>MIDI-зачин для SkyTNT (необязательно)<input type="file" id="gen-midi" accept=".mid,.midi"><span class="hint">Первые четыре такта верхней мелодической партии. До 64 КБ. Выберите тему, подходящую тональность и размер.</span></label>
-   <label class="wide" id="gen-title-wrap" hidden>Название<input id="gen-title" maxlength="160" value="Новая мелодия"></label>
-   <label class="wide" id="gen-prompt-wrap" hidden>Музыкальное описание для ACE<textarea id="gen-prompt" rows="4" maxlength="3000"></textarea></label>
-  </div>
-  <p id="gen-explanation" class="hint"></p>
-  <div class="generator-actions"><button id="generate" class="primary" type="submit">Сгенерировать</button><label><input id="gen-qc" type="checkbox" checked> Автоотбор и повторные попытки</label><span class="hint">Локально; задания выполняются по очереди.</span></div>
-  <p id="generation-status" class="status-line" role="status"></p>
- </form>
-</details>
-<details class="workbench" id="jobs-panel"><summary>Задания и журналы · <span id="jobs-count">0</span></summary><div id="jobs-list"></div></details>
-<div class="library-tools"><input id="library-search" type="search" placeholder="Название, описание или запрос" aria-label="Поиск по библиотеке"><select id="library-model" aria-label="Модель"><option value="all">Все модели</option><option value="ace">ACE</option><option value="sky">SkyTNT</option></select><select id="library-review" aria-label="Наличие разметки"><option value="all">Вся разметка</option><option value="reviewed">С разметкой</option><option value="unreviewed">Без разметки</option><option value="good">Оставить или оценка 4–5</option></select><span id="visible-count" class="catalog-count" aria-live="polite"></span></div>
-<div class="annotation-filters" aria-label="Фильтры и порядок разметки">
- <label>Решение<select id="library-decision"><option value="all">Любое</option><option value="none">Без решения</option><option value="keep">Оставить</option><option value="revise">Доработать</option><option value="reject">Отвергнуть</option></select></label>
- <label>Оценка<select id="library-rating"><option value="all">Любая</option><option value="none">Не поставлена</option><option value="rated">Есть оценка</option><option value="ge4">4–5</option><option value="ge3">3–5</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></label>
- <label>Комментарий<select id="library-comment"><option value="all">Неважно</option><option value="yes">Есть</option><option value="no">Нет</option></select></label>
- <label class="comment-search">Текст комментария<input id="library-comment-text" type="search" placeholder="Слова из вашей разметки"></label>
- <label>Сортировка<select id="library-sort"><option value="original">Порядок подборки</option><option value="rating-desc">Оценка: 5 → 1</option><option value="rating-asc">Оценка: 1 → 5</option><option value="unreviewed-first">Сначала без разметки</option><option value="reviewed-first">Сначала с разметкой</option><option value="decision">Оставить → доработать → отвергнуть</option><option value="comment-first">Сначала с комментарием</option><option value="updated-desc">Недавно размеченные</option><option value="updated-asc">Давно размеченные</option><option value="title">Название: А → Я</option></select></label>
- <button id="library-reset" type="button">Сбросить фильтры</button>
+<summary data-i18n="Создать новую партию">Generate a batch</summary>
+<form id="generator-form">
+<div class="generator-grid">
+<label><span data-i18n="Модель">Model</span><select id="gen-model"><option value="both">ACE + SkyTNT</option><option data-i18n="ACE · аудио по описанию" value="ace">ACE · text to audio</option><option data-i18n="SkyTNT · продолжение нот" value="sky">SkyTNT · MIDI continuation</option></select></label>
+<label><span data-i18n="Музыкальная тема">Musical theme</span><select id="gen-preset"><option data-i18n="Все 10 тем" value="all">All 10 themes</option></select></label>
+<label><span data-i18n="Вариантов на тему">Variants per theme</span><input id="gen-count" max="10" min="1" required="" type="number" value="1"/></label>
+<label><span data-i18n="Длительность ACE, секунд">ACE duration, seconds</span><input id="gen-duration" max="90" min="20" required="" type="number" value="30"/></label>
+<label><span data-i18n="Темп, BPM">Tempo, BPM</span><input data-i18n-placeholder="Из темы" id="gen-bpm" max="180" min="60" placeholder="From theme" type="number"/></label>
+<label><span data-i18n="Тональность">Key</span><select id="gen-key"><option data-i18n="Из темы" value="">From theme</option></select></label>
+<label><span data-i18n="Размер">Time signature</span><select id="gen-meter"><option data-i18n="Из темы" value="">From theme</option><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option></select></label>
+<label>Seed<input data-i18n-placeholder="Новый случайный" id="gen-seed" max="2000000000" min="0" placeholder="New random seed" type="number"/></label>
+<label class="wide" hidden="" id="gen-midi-wrap"><span data-i18n="MIDI-зачин для SkyTNT (необязательно)">MIDI primer for SkyTNT (optional)</span><input accept=".mid,.midi" id="gen-midi" type="file"/><span class="hint" data-i18n="Первые четыре такта верхней мелодической партии. До 64 КБ. Выберите тему, подходящую тональность и размер.">First four bars of the highest melodic part. Up to 64 KB. Choose a theme and matching key and time signature.</span></label>
+<label class="wide" hidden="" id="gen-title-wrap"><span data-i18n="Название">Title</span><input data-i18n-value="Новая мелодия" id="gen-title" maxlength="160" value="New melody"/></label>
+<label class="wide" hidden="" id="gen-prompt-wrap"><span data-i18n="Музыкальное описание для ACE">Musical description for ACE</span><textarea id="gen-prompt" maxlength="3000" rows="4"></textarea></label>
 </div>
-<p id="filter-empty" class="hint" hidden>Нет подходящих вариантов. Измените условия или сбросьте фильтры.</p>
-<div class="export-tools"><button id="select-good">Добавить оценки 4–5 в пакет</button><button id="clear-selection">Очистить пакет</button><button id="export-selected" disabled>ZIP выбранных · <span id="export-count">0</span></button></div>
-<p id="export-status" class="status-line" role="status"></p>
+<p class="hint" id="gen-explanation"></p>
+<div class="generator-actions"><button class="primary" data-i18n="Сгенерировать" id="generate" type="submit">Generate</button><label><input checked="" id="gen-qc" type="checkbox"/> <span data-i18n="Автоотбор и повторные попытки">Automatic checks and retries</span></label><span class="hint" data-i18n="Локально; задания выполняются по очереди.">Runs locally, one job at a time.</span></div>
+<p class="status-line" id="generation-status" role="status"></p>
+</form>
+</details>
+<details class="workbench" id="jobs-panel"><summary><span data-i18n="Задания и журналы ·">Jobs and logs ·</span> <span id="jobs-count">0</span></summary><div id="jobs-list"></div></details>
+<div class="library-tools"><input aria-label="Search the library" data-i18n-aria-label="Поиск по библиотеке" data-i18n-placeholder="Название, описание или запрос" id="library-search" placeholder="Title, description or prompt" type="search"/><select aria-label="Model" data-i18n-aria-label="Модель" id="library-model"><option data-i18n="Все модели" value="all">All models</option><option value="ace">ACE</option><option value="sky">SkyTNT</option></select><select aria-label="Review status" data-i18n-aria-label="Наличие разметки" id="library-review"><option data-i18n="Вся разметка" value="all">All review states</option><option data-i18n="С разметкой" value="reviewed">Reviewed</option><option data-i18n="Без разметки" value="unreviewed">Unreviewed</option><option data-i18n="Оставить или оценка 4–5" value="good">Keep / rated 4–5, excluding rejected</option></select><span aria-live="polite" class="catalog-count" id="visible-count"></span></div>
+<div aria-label="Review filters and sorting" class="annotation-filters" data-i18n-aria-label="Фильтры и порядок разметки">
+<label><span data-i18n="Решение">Decision</span><select id="library-decision"><option data-i18n="Любое" value="all">Any</option><option data-i18n="Без решения" value="none">No decision</option><option data-i18n="Оставить" value="keep">Keep</option><option data-i18n="Доработать" value="revise">Revise</option><option data-i18n="Отвергнуть" value="reject">Reject</option></select></label>
+<label><span data-i18n="Оценка">Rating</span><select id="library-rating"><option data-i18n="Любая" value="all">Any</option><option data-i18n="Не поставлена" value="none">Unrated</option><option data-i18n="Есть оценка" value="rated">Rated</option><option value="ge4">4–5</option><option value="ge3">3–5</option><option value="5">5</option><option value="4">4</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></label>
+<label><span data-i18n="Комментарий">Comment</span><select id="library-comment"><option data-i18n="Неважно" value="all">Any</option><option data-i18n="Есть" value="yes">Present</option><option data-i18n="Нет" value="no">Absent</option></select></label>
+<label class="comment-search"><span data-i18n="Текст комментария">Comment text</span><input data-i18n-placeholder="Слова из вашей разметки" id="library-comment-text" placeholder="Search your comments" type="search"/></label>
+<label><span data-i18n="Сортировка">Sort by</span><select id="library-sort"><option data-i18n="Порядок подборки" value="original">Library order</option><option data-i18n="Оценка: 5 → 1" value="rating-desc">Rating: 5 → 1</option><option data-i18n="Оценка: 1 → 5" value="rating-asc">Rating: 1 → 5</option><option data-i18n="Сначала без разметки" value="unreviewed-first">Unreviewed first</option><option data-i18n="Сначала с разметкой" value="reviewed-first">Reviewed first</option><option data-i18n="Оставить → доработать → отвергнуть" value="decision">Keep → revise → reject</option><option data-i18n="Сначала с комментарием" value="comment-first">With comments first</option><option data-i18n="Недавно размеченные" value="updated-desc">Recently reviewed</option><option data-i18n="Давно размеченные" value="updated-asc">Oldest reviews first</option><option data-i18n="Название: А → Я" value="title">Title: A → Z</option></select></label>
+<button data-i18n="Сбросить фильтры" id="library-reset" type="button">Reset filters</button>
+</div>
+<p class="hint" data-i18n="Нет подходящих вариантов. Измените условия или сбросьте фильтры." hidden="" id="filter-empty">No matching tracks. Change or reset the filters.</p>
+<div class="export-tools"><button data-i18n="Добавить оценки 4–5 в пакет" id="select-good">Add kept / rated 4–5 to export</button><button data-i18n="Очистить пакет" id="clear-selection">Clear export selection</button><button disabled="" id="export-selected"><span data-i18n="ZIP выбранных ·">Export selected ZIP ·</span> <span id="export-count">0</span></button></div>
+<p class="status-line" id="export-status" role="status"></p>

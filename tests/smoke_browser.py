@@ -31,7 +31,7 @@ process,log=start_server()
 try:
     with sync_playwright() as p:
         browser=p.chromium.launch(channel='chrome',headless=True)
-        page=browser.new_page(viewport=dict(width=1450,height=1150),accept_downloads=True);errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+        page=browser.new_page(viewport=dict(width=1450,height=1150),accept_downloads=True);page.add_init_script("localStorage.setItem('musiclab:language','ru')");errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
         page.goto(base);page.wait_for_selector('#listen:not([hidden])');assert page.locator('[data-track]:visible').count()==2
         for track in tracks:
             page.locator('[data-track="'+track['id']+'"]').click()

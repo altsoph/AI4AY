@@ -1,15 +1,16 @@
+import {t,ui,getLanguage} from './music-lab.js';
 const $=id=>document.getElementById(id);
 const api=async(path,method='GET',body)=>{const response=await fetch(path,{method,headers:body?{'Content-Type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const value=await response.json();if(!response.ok)throw Error(value.error||response.statusText);return value;};
-const message=(id,text,error=false)=>{$(id).textContent=text;$(id).classList.toggle('error',error);};
+const message=(id,text,error=false)=>{ui($(id),text);$(id).classList.toggle('error',error);};
 let presets=[],selectedTrack=null,jobSnapshot='',descriptionSaving=false,descriptionTimer;
 const descriptionCache=new Map(),dirtyDescriptions=new Set(),descriptionErrors=new Map();
 let exportSelection=new Set();try{exportSelection=new Set(JSON.parse(localStorage.getItem('musiclab:export-selection')||'[]'));}catch{}
-function saveSelection(){try{localStorage.setItem('musiclab:export-selection',JSON.stringify([...exportSelection]));}catch{}$('export-count').textContent=String(exportSelection.size);$('export-selected').disabled=!exportSelection.size;if(selectedTrack)$('include-export').checked=exportSelection.has(selectedTrack.id);}
+function saveSelection(){try{localStorage.setItem('musiclab:export-selection',JSON.stringify([...exportSelection]));}catch{}ui($('export-count'),()=>t(String(exportSelection.size)));$('export-selected').disabled=!exportSelection.size;if(selectedTrack)$('include-export').checked=exportSelection.has(selectedTrack.id);}
 function syncForm(){
  const model=$('gen-model').value,custom=$('gen-preset').value==='custom',all=$('gen-preset').value==='all';
  $('gen-prompt-wrap').hidden=all||model==='sky';$('gen-title-wrap').hidden=!custom;$('gen-duration').disabled=model==='sky';
  $('gen-midi-wrap').hidden=model==='ace'||all;
- $('gen-explanation').textContent=model==='sky'?'SkyTNT получает нотный зачин выбранной темы. Текстовое описание не является входом этой модели.':'ACE получает музыкальное описание. Исходная запись и адаптация в AY сохраняются отдельно.';
+ ui($('gen-explanation'),()=>t(model==='sky'?'SkyTNT получает нотный зачин выбранной темы. Текстовое описание не является входом этой модели.':'ACE получает музыкальное описание. Исходная запись и адаптация в AY сохраняются отдельно.'));
  const preset=presets.find(p=>p.theme===$('gen-preset').value);
  if(preset)$('gen-prompt').value=preset.captions[0];
 }
@@ -20,16 +21,16 @@ async function pollJobs(){
  try{
   const jobs=await api('/api/jobs'),signature=JSON.stringify(jobs);
   if(signature===jobSnapshot)return;jobSnapshot=signature;
-  $('jobs-list').replaceChildren();$('jobs-count').textContent=String(jobs.length);
+  $('jobs-list').replaceChildren();ui($('jobs-count'),()=>t(String(jobs.length)));
   for(const job of jobs.slice(0,20)){
    const article=document.createElement('article');article.className='job';article.dataset.job=job.id;
-   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');label.textContent=`#${job.id} · ${job.model} · ${job.message}`;row.append(label);
-   const action=(text,handler)=>{const button=document.createElement('button');button.type='button';button.textContent=text;button.addEventListener('click',handler);row.append(button);};
+   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');ui(label,()=>`#${job.id} · ${job.model} · ${t(job.message)}`);row.append(label);
+   const action=(text,handler)=>{const button=document.createElement('button');button.type='button';ui(button,()=>t(text));button.addEventListener('click',handler);row.append(button);};
    if(['queued','running'].includes(job.status))action('Остановить',async()=>{try{await api(`/api/jobs/${job.id}/cancel`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
    if(['failed','partial','interrupted','cancelled'].includes(job.status))action('Продолжить',async()=>{try{await api(`/api/jobs/${job.id}/retry`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
    if(job.tracks?.length)action('Открыть результаты',async()=>{try{await settle();location.href='/#'+job.tracks[0];location.reload();}catch(e){message('generation-status',e.message,true);}});
-   action('Журнал',async()=>{const old=article.querySelector('pre');if(old){old.remove();return;}try{const result=await api(`/api/jobs/${job.id}/log`);const pre=document.createElement('pre');pre.textContent=result.text||'Журнал пока пуст';article.append(pre);}catch(e){message('generation-status',e.message,true);}});
-   article.append(row);if(job.error){const text=document.createElement('p');text.className='status-line error';text.textContent=job.error;article.append(text);}$('jobs-list').append(article);
+   action('Журнал',async()=>{const old=article.querySelector('pre');if(old){old.remove();return;}try{const result=await api(`/api/jobs/${job.id}/log`);const pre=document.createElement('pre');if(result.text)pre.textContent=result.text;else ui(pre,'Журнал пока пуст');article.append(pre);}catch(e){message('generation-status',e.message,true);}});
+   article.append(row);if(job.error){const text=document.createElement('p');text.className='status-line error';ui(text,()=>t(job.error));article.append(text);}$('jobs-list').append(article);
   }
  }catch(error){message('generation-status','Связь с сервером: '+error.message,true);}
 }
@@ -47,14 +48,14 @@ async function flushDescriptions(){
 function descriptionStatus(){if(!selectedTrack)return;const id=selectedTrack.id;message('description-status',descriptionErrors.get(id)||(dirtyDescriptions.has(id)?'Сохраняем описание…':'Описание сохранено'),descriptionErrors.has(id));}
 async function selectTrack(track){
  selectedTrack=track;saveSelection();$('description-edit').disabled=true;$('description-edit').value='';message('description-status','Загружаем описание…');
- $('qc-details').hidden=!track.reviewQC;$('qc-info').textContent=JSON.stringify(track.reviewQC||{},null,2);
+ $('qc-details').hidden=!track.reviewQC;ui($('qc-info'),()=>t(JSON.stringify(track.reviewQC||{},null,2)));
  try{
   if(!descriptionCache.has(track.id)){
    const remote=await api('/api/descriptions/'+track.id);let pending=null;try{pending=JSON.parse(localStorage.getItem('musiclab:description:'+track.id)||'null');}catch{}
    if(pending&&pending.description!==remote.description){descriptionCache.set(track.id,pending);dirtyDescriptions.add(track.id);if(pending.revision!==remote.revision)descriptionErrors.set(track.id,'Описание изменилось в другой вкладке. Ваш текст оставлен локально.');else flushDescriptions();}else descriptionCache.set(track.id,remote);
   }
   if(selectedTrack.id!==track.id)return;
-  $('description-edit').value=descriptionCache.get(track.id).description;$('description-edit').placeholder=track.brief||'Ваше описание';$('description-edit').disabled=false;descriptionStatus();
+  $('description-edit').value=descriptionCache.get(track.id).description;ui($('description-edit'),()=>track.brief||t('Ваше описание'),{},'placeholder');$('description-edit').disabled=false;descriptionStatus();
  }catch(error){message('description-status',error.message,true);}
 }
 window.addEventListener('musiclab:select',event=>selectTrack(event.detail));
@@ -73,10 +74,10 @@ window.addEventListener('beforeunload',event=>{if(dirtyDescriptions.size){event.
 async function start(){
  try{
   const settings=await api('/api/settings');presets=settings.presets;
-  for(const [pc,note] of ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'].entries())for(const [mode,label] of [['major','мажор'],['minor','минор']]){const option=document.createElement('option');option.value=pc+':'+mode;option.textContent=note+' · '+label;$('gen-key').append(option);}
-  for(const p of presets){const option=document.createElement('option');option.value=p.theme;option.textContent=p.title;$('gen-preset').append(option);}
-  const custom=document.createElement('option');custom.value='custom';custom.textContent='Своё описание · ACE';$('gen-preset').append(custom);
-  try{const saved=JSON.parse(localStorage.getItem('musiclab:last-generation')||'null');if(saved){for(const [field,id] of Object.entries({model:'model',preset:'preset',count:'count',duration:'duration',bpm:'bpm',seed:'seed',key:'key',meter:'meter',title:'title'}))if(saved[field]!=null)$('gen-'+id).value=saved[field];syncForm();if(saved.prompt)$('gen-prompt').value=saved.prompt;$('gen-qc').checked=saved.autoQC!==false;}else syncForm();}catch{syncForm();}
+  for(const [pc,note] of ['C','C♯','D','E♭','E','F','F♯','G','A♭','A','B♭','B'].entries())for(const [mode,label] of [['major','мажор'],['minor','минор']]){const option=document.createElement('option');option.value=pc+':'+mode;ui(option,()=>note+' · '+t(label));$('gen-key').append(option);}
+  for(const p of presets){const option=document.createElement('option');option.value=p.theme;ui(option,()=>t(p.title));$('gen-preset').append(option);}
+  const custom=document.createElement('option');custom.value='custom';ui(custom,()=>t('Своё описание · ACE'));$('gen-preset').append(custom);
+  try{const saved=JSON.parse(localStorage.getItem('musiclab:last-generation')||'null');if(saved){for(const [field,id] of Object.entries({model:'model',preset:'preset',count:'count',duration:'duration',bpm:'bpm',seed:'seed',key:'key',meter:'meter',title:'title'}))if(saved[field]!=null){$('gen-'+id).value=saved[field];if(field==='title')$('gen-title').dataset.i18nDirty='true';}syncForm();if(saved.prompt)$('gen-prompt').value=saved.prompt;$('gen-qc').checked=saved.autoQC!==false;}else syncForm();}catch{syncForm();}
   saveSelection();if(window.musicLab.current)selectTrack(window.musicLab.current);await pollJobs();
  }catch(e){message('generation-status',e.message,true);}
  setInterval(pollJobs,2500);

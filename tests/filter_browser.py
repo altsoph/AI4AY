@@ -8,6 +8,7 @@ feedback_path=ROOT/'data/feedback.json';before=hashlib.sha256(feedback_path.read
 with sync_playwright() as p:
     browser=p.chromium.launch(channel='chrome',headless=True)
     context=browser.new_context(viewport=dict(width=1450,height=1150))
+    context.add_init_script("localStorage.setItem('musiclab:language','ru')")
     manifest=context.request.get(BASE+'/media/manifest.json').json();tracks=manifest['tracks'];ids=[t['id'] for t in tracks]
     assert len(ids)>=10
     reviews={}
