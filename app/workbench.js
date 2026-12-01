@@ -69,7 +69,6 @@ $('include-export').addEventListener('change',()=>{if(!selectedTrack)return;$('i
 $('select-good').addEventListener('click',()=>{for(const [id,r] of Object.entries(window.musicLab.reviews))if(r.decision==='keep'||r.rating>=4&&r.decision!=='reject')exportSelection.add(id);saveSelection();});
 $('clear-selection').addEventListener('click',()=>{exportSelection.clear();saveSelection();});
 $('export-mp3').addEventListener('click',async()=>{if(!selectedTrack)return;const button=$('export-mp3');button.disabled=true;message('export-status','Сохраняем MP3 текущего звучания…');try{await settle();download(await api('/api/mp3','POST',{id:selectedTrack.id,mode:$('renderer').value}));message('export-status','MP3 сохранён с названием и описанием.');}catch(e){message('export-status',e.message,true);}finally{button.disabled=false;}});
-for(const id of ['library-search','library-model','library-review'])$(id).addEventListener(id==='library-search'?'input':'change',()=>window.musicLab.filter());
 window.addEventListener('beforeunload',event=>{if(dirtyDescriptions.size){event.preventDefault();event.returnValue='';}});
 async function start(){
  try{

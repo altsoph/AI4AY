@@ -8,22 +8,65 @@ const time=seconds=>`${Math.floor(Math.max(0,seconds)/60)}:${String(Math.floor(M
 const tempo=value=>Number(value.toFixed(1)).toLocaleString('ru');
 const duration=()=>Number.isFinite(audio.duration)?audio.duration:(current?.duration||0);
 const matches=(track,source)=>{if(source==='all')return true;if(source==='skytnt')return track.source!=='ace-step';if(source.startsWith('round-')){const [r,model]=source.slice(6).split('/');return track.round===r&&(!model||track.source===model);}return track.source===source;};
+const filterFields=['library-search','library-model','library-review','library-decision','library-rating','library-comment','library-comment-text','library-sort'];
+const hasReview=r=>!!(r.rating||r.decision||r.comment?.trim());
+const hasComment=r=>!!r.comment?.trim();
+function saveFilters(source){try{localStorage.setItem('musiclab:filters:'+manifest.batch,JSON.stringify({source,fields:Object.fromEntries(filterFields.map(id=>[id,$(id).value]))}));}catch{}}
+function restoreFilters(){
+ let saved=null;try{saved=JSON.parse(localStorage.getItem('musiclab:filters:'+manifest.batch)||'null');}catch{}
+ for(const [id,value] of Object.entries(saved?.fields||{})){
+  if(!filterFields.includes(id)||typeof value!=='string')continue;
+  const field=$(id);if(field.tagName==='SELECT'&&![...field.options].some(o=>o.value===value))continue;
+  field.value=value.slice(0,10000);
+ }
+ const buttons=[...document.querySelectorAll('.catalog-filter [data-source]')];
+ return saved&&buttons.some(b=>b.dataset.source===saved.source)?saved.source:(!location.hash&&manifest.defaultSource||'all');
+}
 function visible(track,source){
  const search=($('library-search')?.value||'').trim().toLocaleLowerCase(),model=$('library-model')?.value||'all',review=$('library-review')?.value||'all',r=reviews[track.id]||empty();
  if(!matches(track,source))return false;
  if(model==='ace'&&track.source!=='ace-step'||model==='sky'&&track.source==='ace-step')return false;
  if(search&&![track.title,track.brief,track.promptCaption].join(' ').toLocaleLowerCase().includes(search))return false;
- return review==='all'||review==='unreviewed'&&!(r.rating||r.decision||r.comment.trim())||review==='good'&&(r.decision==='keep'||r.rating>=4&&r.decision!=='reject')||r.decision===review;
+ if(review==='reviewed'&&!hasReview(r)||review==='unreviewed'&&hasReview(r)||review==='good'&&!(r.decision==='keep'||r.rating>=4&&r.decision!=='reject'))return false;
+ const decision=$('library-decision').value,rating=$('library-rating').value,comment=$('library-comment').value,commentText=$('library-comment-text').value.trim().toLocaleLowerCase();
+ if(decision==='none'&&r.decision||!['all','none'].includes(decision)&&decision!==r.decision)return false;
+ if(rating==='none'&&r.rating||rating==='rated'&&!r.rating||rating.startsWith('ge')&&r.rating<Number(rating.slice(2))||/^[1-5]$/.test(rating)&&r.rating!==Number(rating))return false;
+ if(comment==='yes'&&!hasComment(r)||comment==='no'&&hasComment(r))return false;
+ return !commentText||(r.comment||'').toLocaleLowerCase().includes(commentText);
 }
+function orderedTracks(){
+ const mode=$('library-sort').value,positions=new Map(manifest.tracks.map((t,i)=>[t.id,i]));
+ const date=r=>hasReview(r)?Date.parse(r.updatedAt)||0:0;
+ const measured=(a,b,direction)=>!a&&!b?0:!a?1:!b?-1:direction*(a-b);
+ return [...manifest.tracks].sort((a,b)=>{
+  const x=reviews[a.id]||empty(),y=reviews[b.id]||empty();let order=0;
+  if(mode==='rating-desc'||mode==='rating-asc')order=measured(x.rating,y.rating,mode==='rating-desc'?-1:1);
+  else if(mode==='unreviewed-first')order=Number(hasReview(x))-Number(hasReview(y));
+  else if(mode==='reviewed-first')order=Number(hasReview(y))-Number(hasReview(x));
+  else if(mode==='comment-first')order=Number(hasComment(y))-Number(hasComment(x));
+  else if(mode==='decision'){const rank={keep:0,revise:1,reject:2,'':3};order=rank[x.decision]-rank[y.decision];}
+  else if(mode==='updated-desc'||mode==='updated-asc')order=measured(date(x),date(y),mode==='updated-desc'?-1:1);
+  else if(mode==='title')order=a.title.localeCompare(b.title,'ru',{numeric:true,sensitivity:'base'});
+  return order||positions.get(a.id)-positions.get(b.id);
+ });
+}
+function visibleTracks(){return [...document.querySelectorAll('.family:not([hidden]) [data-track]')].map(b=>manifest.tracks.find(t=>t.id===b.dataset.track));}
+function selectionFilterNotice(){if(current)$('selection-filter-note').hidden=visible(current,document.querySelector('.catalog-filter [aria-pressed=true]')?.dataset.source||'all');}
 function filter(source=document.querySelector('.catalog-filter [aria-pressed=true]')?.dataset.source||'all'){
  if(!manifest)return;
  for(const b of document.querySelectorAll('.catalog-filter button'))b.setAttribute('aria-pressed',String(b.dataset.source===source));
  let count=0;
- for(const family of document.querySelectorAll('.family')){
-  for(const button of family.querySelectorAll('[data-track]')){button.hidden=!visible(manifest.tracks.find(t=>t.id===button.dataset.track),source);if(!button.hidden)count++;}
-  family.hidden=![...family.querySelectorAll('[data-track]')].some(b=>!b.hidden);
+ const cards=new Map([...document.querySelectorAll('.family')].map(card=>[card.querySelector('[data-track]').dataset.track,card]));
+ let previous=document.querySelector('.catalog-filter');
+ for(const track of orderedTracks()){
+  const card=cards.get(track.id);if(!card)continue;
+  // Move existing cards only; selecting and filtering never rebuild the player or list.
+  if(previous.nextElementSibling!==card)previous.after(card);previous=card;
+  card.hidden=!visible(track,source);
+  if(!card.hidden)card.querySelector('.number').textContent=String(++count).padStart(2,'0');
  }
  $('visible-count').textContent=`Показано ${count} / ${manifest.tracks.length}`;
+ $('filter-empty').hidden=!!count;selectionFilterNotice();saveFilters(source);
 }
 function showError(message){$('error').textContent=message;$('error').hidden=!message;}
 function currentReview(){return reviews[current.id]||=empty();}
@@ -50,7 +93,7 @@ async function flush(){
    if(same(sent,reviews[id]))pending.delete(id);
   }catch(error){saveErrors.set(id,error.message);}
  }
- saving=false;backup();status();
+ saving=false;backup();status();filter();
  if([...pending].some(id=>!saveErrors.has(id)&&!conflicts.has(id)))timer=setTimeout(flush,150);
 }
 function changed(){
@@ -59,16 +102,16 @@ function changed(){
 function updateMarks(){
  let count=0;
  for(const track of manifest.tracks){
-  const r=reviews[track.id]||empty(),reviewed=!!(r.decision||r.rating||r.comment.trim());if(reviewed)count++;
+  const r=reviews[track.id]||empty(),reviewed=hasReview(r);if(reviewed)count++;
   const button=document.querySelector(`[data-track="${track.id}"]`);
   button.querySelector('.review-mark').textContent=[decisions[r.decision],r.rating?`${r.rating}/5`:'',r.comment.trim()?'комментарий':''].filter(Boolean).join(' · ')||'Без отзыва';
  }
- $('review-count').textContent=`Оценено ${count} / ${manifest.tracks.length}`;
+ $('review-count').textContent=`Размечено ${count} / ${manifest.tracks.length}`;
  filter();
 }
 function renderCatalog(){
- const groups=Map.groupBy(manifest.tracks,t=>t.family);let number=0;
- for(const tracks of groups.values()){
+ const groups=manifest.tracks.map(track=>[track]);let number=0;
+ for(const tracks of groups){
   const section=document.createElement('article');section.className='family';section.dataset.source=tracks[0].source;
   const heading=document.createElement('div');heading.className='family-head';
   const index=document.createElement('span');index.className='number';index.textContent=String(++number).padStart(2,'0');
@@ -151,6 +194,7 @@ function select(id,autoplay=false){
  if(current.round==='03')$('track-method').textContent='ACE получила только музыкальное описание. A и B используют одинаковый seed; отличается подробность запроса. Ноты для AY распознаны отдельно и выровнены по сетке. Первая нота не заменялась, новая концовка не сочинялась. '+(current.arrangementKind==='melody-only'?'Из-за расхождения с заданным ладом сохранена только извлечённая мелодия, без добавленного сопровождения.':'Бас и тихие ответы добавлены отдельно; можно отключить их в режиме «Только мелодия».')+' Эти фрагменты пока не являются готовыми игровыми циклами.';
  if(Number(current.round)>=4)$('track-method').textContent=current.source==='ace-step'?'ACE получила музыкальное описание. Ноты распознаны отдельно; бас и тихие ответы для AY добавлены после распознавания. Первые и последние ноты не подменялись. Исходная запись доступна для сравнения.':'SkyTNT продолжила нотный зачин. Применён отбор по паузам, повторам и скачкам; сопровождение добавлено отдельно. Ритм ограничен ровными восьмыми и четвертями. Принудительной новой концовки нет.';
  updateReview();updateTransport();updatePosition();drawRoll();
+ selectionFilterNotice();
  window.dispatchEvent(new CustomEvent('musiclab:select',{detail:current}));
  if(autoplay&&token===changeToken)play();
 }
@@ -168,20 +212,19 @@ async function start(){
    }
   }catch{/* Disk copy remains authoritative when the optional browser backup is unavailable. */}
   if(manifest.defaultSource){const latest=document.createElement('button');latest.dataset.source=manifest.defaultSource;latest.textContent='Последняя партия';latest.setAttribute('aria-pressed','false');document.querySelector('.catalog-filter').prepend(latest);}
-  renderCatalog();updateMarks();$('summary').textContent=manifest.tracks.length?`${manifest.tracks.length} вариантов · исходное аудио и перенос в AY`:'Библиотека пуста. Создайте первую партию.';
+  renderCatalog();const initialSource=restoreFilters();filter(initialSource);updateMarks();$('summary').textContent=manifest.tracks.length?`${manifest.tracks.length} вариантов · исходное аудио и перенос в AY`:'Библиотека пуста. Создайте первую партию.';
   for(const button of document.querySelectorAll('.catalog-filter [data-source^="round-"]'))button.hidden=!manifest.tracks.some(t=>matches(t,button.dataset.source));
   document.querySelector('[data-source="ace-step"]').hidden=!manifest.tracks.some(t=>t.source==='ace-step');
-  if(manifest.defaultSource&&!location.hash)filter(manifest.defaultSource);
   $('export').disabled=false;
-  if(manifest.tracks.length){select(location.hash.slice(1)||manifest.tracks[0].id);if(!current)select(manifest.tracks[0].id);}else $('generator-panel').open=true;
+  if(manifest.tracks.length){select(location.hash.slice(1)||visibleTracks()[0]?.id||manifest.tracks[0].id);if(!current)select(visibleTracks()[0]?.id||manifest.tracks[0].id);}else $('generator-panel').open=true;
   if(pending.size)flush();
  }catch(error){showError('Не удалось загрузить музыкальную подборку: '+error.message);$('summary').textContent='Подборка недоступна';}
 }
 $('play').addEventListener('click',()=>audio.paused?play():audio.pause());
 for(const [id,direction] of [['prev',-1],['next',1]])$(id).addEventListener('click',()=>{
- const source=document.querySelector('.catalog-filter [aria-pressed=true]')?.dataset.source||'all';
- const tracks=manifest.tracks.filter(t=>visible(t,source)),index=tracks.indexOf(current);if(!tracks.length)return;
- select(tracks[(index+direction+tracks.length)%tracks.length].id,!audio.paused);
+ const tracks=visibleTracks(),index=tracks.indexOf(current);if(!tracks.length)return;
+ const next=index<0?(direction>0?0:tracks.length-1):(index+direction+tracks.length)%tracks.length;
+ select(tracks[next].id,!audio.paused);
 });
 $('loop').addEventListener('change',()=>audio.loop=$('loop').checked);
 $('renderer').addEventListener('change',()=>{
@@ -198,6 +241,8 @@ document.querySelector('.catalog-filter').addEventListener('click',event=>{
  const source=event.target.dataset.source;if(!source)return;
  filter(source);
 });
+for(const id of filterFields)$(id).addEventListener($(id).tagName==='INPUT'?'input':'change',()=>filter());
+$('library-reset').addEventListener('click',()=>{for(const id of filterFields){const field=$(id);field.value=field.tagName==='SELECT'?field.options[0].value:'';}filter('all');});
 audio.volume=.5;
 $('volume').addEventListener('input',()=>{audio.volume=Number($('volume').value)/100;$('volume-value').textContent=$('volume').value+'%';});
 $('seek').addEventListener('input',()=>{audio.currentTime=Number($('seek').value);updatePosition();});
