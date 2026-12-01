@@ -14,11 +14,16 @@ def main():
     receipt=json.loads((ROOT/'examples/release.json').read_text(encoding='utf8'))
     archive=ROOT/'examples'/receipt['filename'];folder=archive.with_suffix('')
     if not archive.exists():
+        print(f'Downloading {receipt["filename"]} ({receipt["bytes"]/1024**2:.1f} MiB)',flush=True)
         request=urllib.request.Request(receipt['url'],headers={'User-Agent':'AI4AY'})
         temporary=archive.with_suffix('.download')
         try:
             with urllib.request.urlopen(request,timeout=60) as response,temporary.open('wb') as out:
-                while chunk:=response.read(1024*1024):out.write(chunk)
+                received=0;reported=0
+                while chunk:=response.read(1024*1024):
+                    out.write(chunk);received+=len(chunk)
+                    if received-reported>=16*1024**2:
+                        print(f'{received/1024**2:.0f} / {receipt["bytes"]/1024**2:.0f} MiB',flush=True);reported=received
             if sha256(temporary)!=receipt['sha256']:raise ValueError('Archive checksum mismatch')
             os.replace(temporary,archive)
         finally:temporary.unlink(missing_ok=True)
