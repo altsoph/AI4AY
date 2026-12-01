@@ -16,6 +16,13 @@ class Jobs:
         self.thread=threading.Thread(target=self.worker,daemon=True)
         if start_worker:self.thread.start()
     def all(self):return sorted([read_json(p) for p in self.directory.glob('*.json')],key=lambda j:j['id'],reverse=True)
+    def with_progress(self,state):
+        progress=read_json(self.library.data/('revision-'+state['id'])/'progress.json',{})
+        total=state.get('requested',0)
+        ready=len(state.get('tracks',[]))
+        if state['status']=='done':ready=total
+        elif state['status']!='partial' and progress.get('key')=='render_ayumi':ready=min(total,progress.get('completed') or 0)
+        return {**state,'progress':{**progress,'ready':ready,'requested':total}}
     @property
     def presets(self):return self.templates.read()['items']
     def get(self,ident):
@@ -116,6 +123,9 @@ class Jobs:
     def call(self,ident,args,stage,env,allow_failure=False):
         if self.stopping.is_set() or self.get(ident)['status']=='cancelled':raise InterruptedError()
         self.update(ident,status='running',message=stage)
+        progress=self.library.data/('revision-'+ident)/'progress.json'
+        atomic_json(progress,dict(key=Path(args[1]).stem,stage=stage,completed=None,total=None,startedAt=now(),updatedAt=now()))
+        env=dict(env,AI4AY_PROGRESS=str(progress))
         log=self.library.data/('revision-'+ident)/'job.log'
         with log.open('a',encoding='utf8') as output:
             output.write('\n'+stage+'\n');output.flush()
@@ -157,6 +167,7 @@ class Jobs:
             if not track.get('files',{}).get('ayumi'):raise RuntimeError('Не собран AY-файл')
             track['jobId']=ident
         if self.stopping.is_set() or self.get(ident)['status']=='cancelled':raise InterruptedError()
+        self.update(ident,message='Добавление треков в библиотеку')
         ids=self.library.publish(manifest,run/'public',ident)
         total=len(manifest['tracks']);self.update(ident,status='done' if total>=state['requested'] else 'partial',message=f'Готово {total} из {state["requested"]}',tracks=[t['id'] for t in manifest['tracks']],publishedIds=ids)
     def worker(self):

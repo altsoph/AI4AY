@@ -66,12 +66,15 @@ def fit_key(notes,style):
     return style,report
 
 def main():
+    from progress import report as report_progress
     global ROUND,SOURCE,DEST
     parser=argparse.ArgumentParser();parser.add_argument('--round',default='02',type=str);args=parser.parse_args()
     ROUND=LAB/('revision-'+args.round);SOURCE=ROUND/'ace-audio';DEST=ROUND/'generated'
     fresh=args.round!='02';r4=int(args.round)>=4
     DEST.mkdir(exist_ok=True);results=[]
-    for file in sorted(SOURCE.glob('ace-*.json')):
+    files=[f for f in sorted(SOURCE.glob('ace-*.json')) if 'prompt' in json.loads(f.read_text(encoding='utf8'))];report_progress(0,len(files))
+    for index,file in enumerate(files):
+        report_progress(index,len(files),item=file.stem)
         raw=json.loads(file.read_text(encoding='utf8'))
         if 'prompt' not in raw:continue
         ident='r'+str(int(args.round))+'-'+raw['id'];print('Transcribing',ident,flush=True)
@@ -117,5 +120,6 @@ def main():
         (DEST/result['originalAudio']).write_bytes((SOURCE/raw['audioFile']).read_bytes())
         write_midi(DEST/(ident+'-raw.mid'),notes,bpm)
     (ROUND/'transcription-audit.json').write_text(json.dumps(results,ensure_ascii=False,indent=2),encoding='utf8')
+    report_progress(len(files),len(files))
 
 if __name__=='__main__':main()

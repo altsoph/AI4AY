@@ -48,13 +48,16 @@ def melodic_path(notes,low=60,high=88):
     return selected
 
 def main():
+    from progress import report
     global SOURCE
     parser=argparse.ArgumentParser();parser.add_argument('--round',default='02',type=str);args=parser.parse_args()
     SOURCE=Path(os.environ.get('AI4AY_DATA',os.environ.get('MUSIC_LAB_DIR',str(ROOT/'data'))))/('revision-'+args.round)/'ace-audio'
     sys.stdout.reconfigure(encoding='utf8')
     model=Model(ICASSP_2022_MODEL_PATH)
     provenance=dict(package=importlib.metadata.version('basic-pitch'),runtime='ONNX CPU',modelSha256=hashlib.sha256(Path(ICASSP_2022_MODEL_PATH).read_bytes()).hexdigest())
-    for path in sorted(SOURCE.glob('ace-*.wav')):
+    paths=sorted(SOURCE.glob('ace-*.wav'));report(0,len(paths))
+    for index,path in enumerate(paths):
+        report(index,len(paths),item=path.stem)
         dest=path.with_name(path.stem+'-basic-pitch.json')
         if dest.exists():result=json.loads(dest.read_text())
         else:
@@ -71,5 +74,6 @@ def main():
         tracked=dict(notes=lead,seconds=seconds,method='Basic Pitch ONNX + detected-note Viterbi path',provenance=provenance,pitchRange=[low,high],voicedShare=sum(n['duration'] for n in lead)/seconds,medianConfidence=float(np.median([n['confidence'] for n in lead])))
         path.with_name(path.stem+'-lead.json').write_text(json.dumps(tracked,indent=2),encoding='utf8')
         print(path.stem,len(result['notes']),'polyphonic notes;',len(lead),'lead notes',flush=True)
+        report(index+1,len(paths))
 
 if __name__=='__main__':main()

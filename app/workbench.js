@@ -46,20 +46,55 @@ async function templateAction(action){
 }
 for(const action of ['new','update','delete','examples','reload'])$('template-'+action).addEventListener('click',()=>templateAction(action));
 $('generator-form').addEventListener('input',rememberDraft);
+function showProgress(container,job,heading=false){
+ if(!container.firstChild){
+  for(const [tag,cls] of [['div','progress-heading'],['progress','progress-meter'],['div','progress-count'],['div','progress-detail']]){const node=document.createElement(tag);node.className=cls;container.append(node);}
+ }
+ const p=job.progress||{},terminal=['done','partial'].includes(job.status),waiting=job.status==='queued';
+ const total=terminal?job.requested:p.total,done=terminal?(job.tracks?.length||0):p.completed;
+ const ready=p.ready??job.tracks?.length??0,bar=container.querySelector('progress');
+ const known=Number.isFinite(total)&&total>0&&Number.isFinite(done);
+ if(waiting){bar.max=1;bar.value=0;}else if(known){bar.max=total;bar.value=Math.max(0,Math.min(done,total));}else if(job.status==='running'){bar.removeAttribute('value');bar.max=1;}else{bar.max=1;bar.value=0;}
+ container.dataset.status=job.status;bar.setAttribute('aria-busy',String(job.status==='running'));
+ ui(bar,'Прогресс генерации',{},'aria-label');
+ const title=container.querySelector('.progress-heading');title.hidden=!heading;
+ ui(title,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT'}[job.model]||job.model} · ${t(job.message)}`);
+ ui(container.querySelector('.progress-count'),()=>[
+  !terminal&&!waiting&&known?t('Обработано на этапе: {done} / {total}',{done,total}):'',
+  t('Подготовлено треков: {ready} / {total}',{ready,total:job.requested})
+ ].filter(Boolean).join(' · '));
+ ui(container.querySelector('.progress-detail'),()=>job.status==='running'?[
+  t(p.activity||''),p.item||'',p.attempt?t('Попытка {n}',{n:p.attempt}):'',p.events!=null?t('Событий: {n}',{n:p.events}):''
+ ].filter(Boolean).join(' · '):'');
+}
 async function pollJobs(){
  try{
-  const jobs=await api('/api/jobs'),signature=JSON.stringify(jobs);
-  if(signature===jobSnapshot)return;jobSnapshot=signature;
+  const jobs=await api('/api/jobs');
+  // Compatibility with a server already running before structured progress was added.
+  for(const job of jobs.filter(j=>j.status==='running'&&!j.progress))try{
+   const log=await api(`/api/jobs/${job.id}/log`),line=log.text.split(/\r?\n/).reverse().find(s=>s.startsWith('AI4AY_PROGRESS '));
+   if(line){const progress=JSON.parse(line.slice(15));
+    const expected=[['ACE:','generate_ace'],['Распознавание нот ACE','transcribe_basic_pitch'],['Аранжировка ACE','transcribe_ace'],['SkyTNT:','generate_sky_batch'],['Сборка MIDI','build_audio'],['Рендер AY','render_ayumi']].find(([message])=>job.message.startsWith(message))?.[1];
+    if(progress.key===expected&&Date.parse(progress.updatedAt)>=Date.parse(job.updatedAt||0))job.progress={...progress,ready:progress.key==='render_ayumi'?progress.completed||0:job.tracks?.length||0,requested:job.requested};
+   }
+  }catch{}
+  const signature=JSON.stringify(jobs.map(({progress,...job})=>job));
+  const current=jobs.find(j=>j.status==='running')||jobs.find(j=>j.status==='queued')||jobs[0];
+  $('active-job-progress').hidden=!current;if(current)showProgress($('active-job-progress'),current,true);
+  if(signature===jobSnapshot){for(const job of jobs.slice(0,20)){const node=$('jobs-list').querySelector(`[data-job="${job.id}"] .job-progress`);if(node)showProgress(node,job);}return;}jobSnapshot=signature;
+  const logs=new Map([...$('jobs-list').querySelectorAll('[data-job]')].map(node=>[node.dataset.job,node.querySelector('pre')]));
   $('jobs-list').replaceChildren();ui($('jobs-count'),()=>t(String(jobs.length)));
   for(const job of jobs.slice(0,20)){
    const article=document.createElement('article');article.className='job';article.dataset.job=job.id;
-   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');ui(label,()=>`#${job.id} · ${job.model} · ${t(job.message)}`);row.append(label);
+   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');ui(label,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT'}[job.model]||job.model} · ${t(job.message)}`);row.append(label);
    const action=(text,handler)=>{const button=document.createElement('button');button.type='button';ui(button,()=>t(text));button.addEventListener('click',handler);row.append(button);};
    if(['queued','running'].includes(job.status))action('Остановить',async()=>{try{await api(`/api/jobs/${job.id}/cancel`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
    if(['failed','partial','interrupted','cancelled'].includes(job.status))action('Продолжить',async()=>{try{await api(`/api/jobs/${job.id}/retry`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
    if(job.tracks?.length)action('Открыть результаты',async()=>{try{await settle();location.href='/#'+job.tracks[0];location.reload();}catch(e){message('generation-status',e.message,true);}});
    action('Журнал',async()=>{const old=article.querySelector('pre');if(old){old.remove();return;}try{const result=await api(`/api/jobs/${job.id}/log`);const pre=document.createElement('pre');if(result.text)pre.textContent=result.text;else ui(pre,'Журнал пока пуст');article.append(pre);}catch(e){message('generation-status',e.message,true);}});
-   article.append(row);if(job.error){const text=document.createElement('p');text.className='status-line error';ui(text,()=>t(job.error));article.append(text);}$('jobs-list').append(article);
+   article.append(row);const progress=document.createElement('div');progress.className='job-progress';showProgress(progress,job);article.append(progress);
+   if(logs.get(job.id))article.append(logs.get(job.id));
+   if(job.error){const text=document.createElement('p');text.className='status-line error';ui(text,()=>t(job.error));article.append(text);}$('jobs-list').append(article);
   }
  }catch(error){message('generation-status','Связь с сервером: '+error.message,true);}
 }

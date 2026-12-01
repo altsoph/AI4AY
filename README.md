@@ -34,6 +34,7 @@ Generation requires an NVIDIA GPU and compatible CUDA driver. Tested with Window
 - **SkyTNT** continues MIDI, not prose. Upload your own primer (up to 64 KB), use the notes saved in a template, or start with the labelled neutral primer. The first four bars of the highest substantial melodic part are used. Set the matching key and meter.
 - Save the form as a template, update it or delete it. Templates, including uploaded MIDI primers, live in `data/templates.json`. **Add example templates** imports optional starting points; they are editable and are not required for generation.
 - Jobs store a snapshot of their inputs. Editing or removing a template does not change an existing job or generated track.
+- Progress stays visible below the generator, including the current stage, processed variants and fully prepared tracks. Model loading is indeterminate; SkyTNT also reports its current retry and generated event count. Reloading the page restores the current progress.
 - Compare the original ACE recording, AY arrangement, isolated melody and YM2149 version. Review with a rating, keep/revise/reject decision, timestamped comments and an editable description.
 - Filter and sort by rating, decision, comments and review state. Track links preserve the selection. Browser preferences and unfinished edits survive a reload.
 
@@ -67,6 +68,7 @@ Python's standard library runs the HTTP server and job queue. The interface is p
 python tools/build_interface.py
 python -m unittest discover -s tests -p test_core.py -v
 python tests/templates_browser.py
+python tests/progress_browser.py
 python tests/smoke_browser.py
 python tests/filter_browser.py
 python tests/language_browser.py

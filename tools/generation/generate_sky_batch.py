@@ -1,6 +1,7 @@
 """Bounded local SkyTNT generation with musical MIDI primers and saved QC."""
 import argparse,copy,hashlib,json,math,time
 from pathlib import Path
+from progress import report
 import numpy as np
 import torch
 from generate import LAB,RUNTIME,MIDIModel,MIDIModelConfig,MIDI
@@ -45,17 +46,20 @@ def main():
     snapshot=out/'review-source.json'
     if not snapshot.exists():snapshot.write_bytes((LAB/'feedback.json').read_bytes())
     torch.set_num_threads(4)
+    report(activity='Загрузка модели')
     model=MIDIModel.from_pretrained(str(RUNTIME/'model'),config=MIDIModelConfig.from_json_file(RUNTIME/'model/config.json'),torch_dtype=torch.float16,local_files_only=True).to('cuda').eval()
-    missing=[];audit=[]
-    for index,p in enumerate(cfg['prompts']):
-        if args.case and p['theme']!=args.case:continue
+    missing=[];audit=[];selected=[(i,p) for i,p in enumerate(cfg['prompts']) if not args.case or p['theme']==args.case]
+    report(0,len(selected))
+    for completed,(index,p) in enumerate(selected):
         ident=f'r{int(r)}-sky-{p["theme"]}-1'
-        if (dest/(ident+'.json')).exists():print('Keeping',ident,flush=True);continue
+        if (dest/(ident+'.json')).exists():
+            report(completed+1,len(selected));print('Keeping',ident,flush=True);continue
         style=copy.deepcopy(p);style.update(id=f'r{int(r)}-sky-{p["theme"]}',source='skytnt',pitchSpan=17,gridBeats=.5,targetBars=p.get('targetBars',8))
         primer_file=p.get('primerFile') or cfg.get('primerFile')
         score,prompt_beats=imported_primer(out/primer_file,style) if primer_file else make_primer(style)
         tokens=model.tokenizer.tokenize(score)[:-1];generate=sampler(model,style);chosen=None
         for attempt in range(args.max_attempts):
+            report(completed,len(selected),item=p['title'],activity='Продолжение MIDI',attempt=attempt+1,events=0)
             seed=cfg['seedBase']+10000+index*100+attempt;path=trials/f'{ident}-{seed}.json'
             if path.exists():record=json.loads(path.read_text(encoding='utf8'))
             else:
@@ -64,6 +68,7 @@ def main():
                 with torch.inference_mode():
                     for seq in generate(np.asarray(tokens,dtype=np.int64),batch_size=1,max_len=len(tokens)+160,temp=.94,top_p=.95,top_k=24,disable_patch_change=True,disable_control_change=True,disable_channels=list(range(1,16)),generator=torch.Generator('cuda').manual_seed(seed)):
                         sequences.append(seq[0].tolist())
+                        if (len(sequences)-len(tokens))%8==0:report(completed,len(selected),item=p['title'],activity='Продолжение MIDI',attempt=attempt+1,events=len(sequences)-len(tokens))
                 full=model.tokenizer.detokenize(sequences);ppq=full[0]
                 notes=[dict(start=e[1]/ppq-prompt_beats,duration=e[2]/ppq,channel=e[3],pitch=e[4],velocity=e[5]) for t in full[1:] for e in t if e[0]=='note' and e[1]/ppq>=prompt_beats]
                 lead,length,edits=shape_lead(notes,style,bars=style['targetBars'],author_cadence=False)
@@ -72,7 +77,7 @@ def main():
                 path.write_text(json.dumps(record,ensure_ascii=False,indent=2),encoding='utf8');path.with_suffix('.mid').write_bytes(MIDI.score2midi(full))
             audit.append(dict(id=path.stem,qc=record['qc']));print(ident,'QC',record['qc']['pass'],record['qc']['reasons'],flush=True)
             if record['qc']['pass'] or __import__('os').environ.get('MUSIC_PUBLISH_FAILED')=='1':chosen=(record,path);break
-        if not chosen:missing.append(ident);continue
+        if not chosen:missing.append(ident);report(completed+1,len(selected));continue
         record,path=chosen
         style.update(title=p['title']+' · SkyTNT',tags=['SkyTNT',p['key'],f'{style["targetBars"]} тактов'],brief=p['brief']+' Ведущий голос сгенерирован по отдельному нотному зачину; сопровождение добавлено после.')
         if primer_file:style.update(seedFile=p.get('primerName') or cfg.get('primerName','uploaded.mid'),seedSha256=hashlib.sha256((out/primer_file).read_bytes()).hexdigest())
@@ -83,6 +88,7 @@ def main():
         if primer_file:
             (dest/(ident+'-seed.mid')).write_bytes((out/primer_file).read_bytes())
         print('Selected',ident,flush=True)
+        report(completed+1,len(selected))
     (out/'sky-generation-audit.json').write_text(json.dumps(dict(trials=audit,missing=missing),indent=2),encoding='utf8')
     if missing:raise SystemExit('No QC pass: '+', '.join(missing))
 

@@ -275,5 +275,14 @@
   "Введите музыкальное описание для ACE": "Enter a musical description for ACE",
   "Файл MIDI должен быть не больше 64 КБ": "MIDI must be at most 64 KB",
   "Неверные MIDI-данные": "Invalid MIDI data",
-  "Нужен MIDI с музыкальной сеткой PPQ (до 64 КБ)": "MIDI must use a musical PPQ timebase (up to 64 KB)"
+  "Нужен MIDI с музыкальной сеткой PPQ (до 64 КБ)": "MIDI must use a musical PPQ timebase (up to 64 KB)",
+  "Прогресс генерации": "Generation progress",
+  "Обработано на этапе: {done} / {total}": "Processed in this stage: {done} / {total}",
+  "Подготовлено треков: {ready} / {total}": "Tracks prepared: {ready} / {total}",
+  "Попытка {n}": "Attempt {n}",
+  "Событий: {n}": "Events: {n}",
+  "Загрузка модели": "Loading model",
+  "Генерация аудио": "Generating audio",
+  "Продолжение MIDI": "Continuing MIDI",
+  "Добавление треков в библиотеку": "Adding tracks to the library"
 }

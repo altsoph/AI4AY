@@ -56,13 +56,13 @@ def make_server(root,library,jobs,exports,port):
             if self.command in ['GET','HEAD']:
                 if path=='/api/health':return self.json(200,dict(app='AI4AY',ok=True,tracks=len(library.manifest()['tracks']),batch=library.manifest()['batch'],dataDir=str(library.data)))
                 if path=='/api/feedback':return self.json(200,library.feedback())
-                if path=='/api/jobs':return self.json(200,jobs.all())
+                if path=='/api/jobs':return self.json(200,[jobs.with_progress(job) for job in jobs.all()])
                 if path=='/api/settings':return self.json(200,dict(presets=jobs.presets,models={m:(root/('.venv-'+m)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')).exists() for m in ['ace','sky']}))
                 if path=='/api/templates':return self.json(200,jobs.templates.read())
                 if path.startswith('/api/descriptions/'):return self.json(200,library.annotation(path.rsplit('/',1)[1]))
                 match=re.fullmatch(r'/api/jobs/(\d{3,6})(/log)?',path)
                 if match:
-                    state=jobs.get(match[1])
+                    state=jobs.with_progress(jobs.get(match[1]))
                     if match[2]:
                         log=library.data/('revision-'+match[1])/'job.log'
                         text=''

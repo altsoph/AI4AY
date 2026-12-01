@@ -1,6 +1,7 @@
 // Offline AY-3-8910 render through the JavaScript port linked by true-grue/ayumi.
 // The game player is unchanged. No WebAssembly, samples, or external audio service.
 import {readFile,writeFile} from 'node:fs/promises';
+import {report} from './progress.mjs';
 import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {execFileSync} from 'node:child_process';
@@ -29,7 +30,9 @@ function render(song,seconds){
  for(let i=0;i<pcm.length;i++)b.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(pcm[i]*gain*32767))),44+i*2);
  return {bytes:b,stats:{renderer:'ayumi-js',chip:'AY-3-8910',revision,rms:rms*gain,peak:peak*gain,gain}};
 }
+let processed=0;await report(0,manifest.tracks.length);
 for(const track of manifest.tracks){
+ await report(processed,manifest.tracks.length,track.title);
  const song=readYM(await readFile(resolve(dest,track.files.ym))),result=render(song,track.duration);
  track.files.ayumi=track.id+'-ayumi.wav';track.ayumi=result.stats;
  await writeFile(resolve(dest,track.files.ayumi),result.bytes);
@@ -39,6 +42,7 @@ for(const track of manifest.tracks){
   track.files.lead=track.id+'-lead.wav';await writeFile(resolve(dest,track.files.lead),render(solo,track.duration).bytes);
  }
  console.log(track.id,'AYumi',track.duration+'s','RMS',result.stats.rms.toFixed(3));
+ await report(++processed,manifest.tracks.length);
 }
 manifest.audio.defaultRenderer='ayumi';manifest.audio.ayumiRevision=revision;
 await writeFile(resolve(dest,'manifest.json'),JSON.stringify(manifest,null,2));

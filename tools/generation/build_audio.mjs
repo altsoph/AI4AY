@@ -3,6 +3,7 @@ import {resolve,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readYM,renderYM} from '../../synthesis/ym.js';
+import {report} from './progress.mjs';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'../..'),lab=resolve(root,'data'),dest=resolve(process.env.MUSIC_BUILD_DEST||resolve(lab,'public')),input=resolve(process.env.MUSIC_BUILD_SOURCE||resolve(lab,'generated'));
 await mkdir(dest,{recursive:true});
 const clock=1773400,rate=50;
@@ -30,7 +31,9 @@ function ym(registers,title,model){
 }
 function wav(pcm,rate,gain){const b=Buffer.alloc(44+pcm.length*2);b.write('RIFF');b.writeUInt32LE(b.length-8,4);b.write('WAVEfmt ',8);b.writeUInt32LE(16,16);b.writeUInt16LE(1,20);b.writeUInt16LE(1,22);b.writeUInt32LE(rate,24);b.writeUInt32LE(rate*2,28);b.writeUInt16LE(2,32);b.writeUInt16LE(16,34);b.write('data',36);b.writeUInt32LE(pcm.length*2,40);for(let i=0;i<pcm.length;i++)b.writeInt16LE(Math.max(-32768,Math.min(32767,Math.round(pcm[i]*gain))),44+i*2);return b;}
 const catalog=[];
-for(const file of (await readdir(input)).filter(f=>f.endsWith('.json')).sort()){
+const sourceFiles=(await readdir(input)).filter(f=>f.endsWith('.json')).sort();let processed=0;await report(0,sourceFiles.length);
+for(const file of sourceFiles){
+ await report(processed++,sourceFiles.length,file.replace(/\.json$/,''));
  const raw=JSON.parse(await readFile(resolve(input,file),'utf8'));
  if(Number(raw.round)>=4&&!raw.reviewQC?.pass&&process.env.MUSIC_PUBLISH_FAILED!=='1'){console.log('Retained unpublished QC failure:',raw.id);continue;}
  const s=raw.style,beat=60/s.bpm,bar=s.meter[0]*4/s.meter[1],start=raw.promptTicks/raw.ppq;
@@ -86,3 +89,4 @@ for(const file of (await readdir(input)).filter(f=>f.endsWith('.json')).sort()){
 }
 const order=['ace-seed-wicket','ace-seed-ferry','ace-seed-abbey','ace-seed-parade','ace-seed-stair','seed-wicket','seed-ferry','seed-abbey','seed-parade','seed-stair','garden','chess','jig','queen','oldwall','train'];catalog.sort((a,b)=>order.indexOf(a.family)-order.indexOf(b.family)||a.variant.localeCompare(b.variant));
 await writeFile(resolve(dest,'manifest.json'),JSON.stringify({format:'ai4ay-library',version:1,batch:'2026-12-01-skytnt-01',generatedAt:new Date().toISOString(),model:{name:'SkyTNT MIDI model tv2o-medium',url:'https://github.com/SkyTNT/midi-model',weights:'https://huggingface.co/skytnt/midi-model-tv2o-medium'},audio:{chip:'AY/YM',clock,registerRate:rate,channels:3},tracks:catalog},null,2));
+await report(sourceFiles.length,sourceFiles.length);
