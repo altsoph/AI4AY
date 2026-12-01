@@ -1,0 +1,9 @@
+data/
+.venv-*/
+.runtime/
+__pycache__/
+*.pyc
+logs/
+build/
+bootstrap.log
+.cache/

@@ -1,0 +1,25 @@
+<details class="workbench" id="generator-panel">
+ <summary>Создать новую партию</summary>
+ <form id="generator-form">
+  <div class="generator-grid">
+   <label>Модель<select id="gen-model"><option value="both">ACE + SkyTNT</option><option value="ace">ACE · аудио по описанию</option><option value="sky">SkyTNT · продолжение нот</option></select></label>
+   <label>Музыкальная тема<select id="gen-preset"><option value="all">Все 10 тем</option></select></label>
+   <label>Вариантов на тему<input id="gen-count" type="number" min="1" max="10" value="1" required></label>
+   <label>Длительность ACE, секунд<input id="gen-duration" type="number" min="20" max="90" value="30" required></label>
+   <label>Темп, BPM<input id="gen-bpm" type="number" min="60" max="180" placeholder="Из темы"></label>
+   <label>Тональность<select id="gen-key"><option value="">Из темы</option></select></label>
+   <label>Размер<select id="gen-meter"><option value="">Из темы</option><option>4/4</option><option>3/4</option><option>6/8</option><option>2/4</option></select></label>
+   <label>Seed<input id="gen-seed" type="number" min="0" max="2000000000" placeholder="Новый случайный"></label>
+   <label class="wide" id="gen-midi-wrap" hidden>MIDI-зачин для SkyTNT (необязательно)<input type="file" id="gen-midi" accept=".mid,.midi"><span class="hint">Первые четыре такта верхней мелодической партии. До 64 КБ. Выберите тему, подходящую тональность и размер.</span></label>
+   <label class="wide" id="gen-title-wrap" hidden>Название<input id="gen-title" maxlength="160" value="Новая мелодия"></label>
+   <label class="wide" id="gen-prompt-wrap" hidden>Музыкальное описание для ACE<textarea id="gen-prompt" rows="4" maxlength="3000"></textarea></label>
+  </div>
+  <p id="gen-explanation" class="hint"></p>
+  <div class="generator-actions"><button id="generate" class="primary" type="submit">Сгенерировать</button><label><input id="gen-qc" type="checkbox" checked> Автоотбор и повторные попытки</label><span class="hint">Локально; задания выполняются по очереди.</span></div>
+  <p id="generation-status" class="status-line" role="status"></p>
+ </form>
+</details>
+<details class="workbench" id="jobs-panel"><summary>Задания и журналы · <span id="jobs-count">0</span></summary><div id="jobs-list"></div></details>
+<div class="library-tools"><input id="library-search" type="search" placeholder="Название, описание или запрос" aria-label="Поиск по библиотеке"><select id="library-model" aria-label="Модель"><option value="all">Все модели</option><option value="ace">ACE</option><option value="sky">SkyTNT</option></select><select id="library-review" aria-label="Отбор"><option value="all">Все оценки</option><option value="unreviewed">Без оценки</option><option value="good">Оценки 4–5 / оставить</option><option value="keep">Оставить</option><option value="reject">Отвергнутые</option></select><span id="visible-count" class="catalog-count"></span></div>
+<div class="export-tools"><button id="select-good">Добавить оценки 4–5 в пакет</button><button id="clear-selection">Очистить пакет</button><button id="export-selected" disabled>ZIP выбранных · <span id="export-count">0</span></button></div>
+<p id="export-status" class="status-line" role="status"></p>

@@ -1,0 +1,6 @@
+<section class="track-export" id="track-export">
+ <div class="export-tools"><button id="export-mp3">MP3 текущего звучания</button><button id="export-track">ZIP всего трека</button><label><input type="checkbox" id="include-export"> В общий пакет</label></div>
+ <details><summary>Описание для сохранения и экспорта</summary><p>Пустое поле оставляет исходное описание. Изменения сохраняются автоматически.</p><textarea id="description-edit" rows="4" maxlength="20000"></textarea><div class="save-row"><span id="description-status" role="status"></span><button class="quiet" id="description-retry">Сохранить мою версию</button></div></details>
+ <p>ZIP: все WAV и MP3, MIDI, YM, описание, запрос или нотный зачин, параметры модели, промежуточные файлы, автопроверки, ваш отзыв и контрольные суммы.</p>
+ <details id="qc-details" hidden><summary>Автопроверки этого варианта</summary><p>Это технические измерения, а не оценка музыкального вкуса.</p><pre id="qc-info"></pre></details>
+</section>
