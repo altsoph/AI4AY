@@ -2,7 +2,7 @@
 
 Generate music locally with ACE-Step or SkyTNT, adapt it to three AY/YM channels, compare versions and keep the tracks you like.
 
-[Русская инструкция](README.ru.md) · [Rated-4 examples](examples/README.md) · [Components and licenses](THIRD_PARTY.md)
+[Русская инструкция](README.ru.md) · [Finalists gallery](gallery/README.md) · [Rated-4 examples](examples/README.md) · [Components and licenses](THIRD_PARTY.md)
 
 ## Run
 
@@ -31,7 +31,9 @@ Generation requires an NVIDIA GPU and compatible CUDA driver. Tested with Window
 
 - Start with **No template**. Enter your own title and description, choose a model, tempo, key and meter. Themes are not restricted to a built-in list.
 - **ACE-Step** generates audio from the musical description. Basic Pitch transcribes notes; the tool builds a three-channel arrangement.
-- **SkyTNT** continues MIDI, not prose. Upload your own primer (up to 64 KB), use the notes saved in a template, or start with the labelled neutral primer. The first four bars of the highest substantial melodic part are used. Set the matching key and meter.
+- **SkyTNT** continues MIDI, not prose. Upload your own primer (up to 64 KB), use the notes saved in a template, or start with the labelled neutral primer. Short four-bar melodic hooks are expanded mechanically into classic looped AY macrostructures (rhymed periods, transpositions, parallel major/minor shifts, and three-channel counterpoint or thirds duets).
+- **Dizzy DNA (`heritage`)** combines transformed two-bar motifs from classic British adventure soundtracks (`presets/dizzy_heritage.json`) with SkyTNT answers and mechanical macrostructures.
+- **Blind review mode** (`?blind=1` or the header toggle) shuffles tracks deterministically under three-character blind codes and hides titles, models, prompts and raw audio until unblinded.
 - Save the form as a template, update it or delete it. Templates, including uploaded MIDI primers, live in `data/templates.json`. **Add example templates** imports optional starting points; they are editable and are not required for generation.
 - Jobs store a snapshot of their inputs. Editing or removing a template does not change an existing job or generated track.
 - Progress stays visible below the generator, including the current stage, processed variants and fully prepared tracks. Model loading is indeterminate; SkyTNT also reports its current retry and generated event count. Reloading the page restores the current progress.
@@ -44,7 +46,9 @@ Automatic checks flag repetition, gaps, leaps, key violations and some harmony p
 
 Export the current audio version as MP3, one complete track as ZIP, or a selection as a combined ZIP. Full exports include available WAV/MP3, MIDI, YM6, prompts, model/code revisions, seed and sampler settings, descriptions, reviews, automatic checks, intermediate files and processing sources. SHA-256 covers every archive member. Model weights are referenced, not duplicated. Early imported tracks may lack later-added job logs.
 
-The [example collection](examples/README.md) contains **18 tracks rated exactly 4** from the original review. Its offline EN/RU listening page and full archive are available in [Releases](https://github.com/altsoph/AI4AY/releases/tag/examples-2026-12-01). To download and verify them into this checkout:
+The in-repo **[Finalists gallery](gallery/README.md)** (`gallery/index.html`) contains **12 blind-selected AY-3-8910 finalists** (`5★` and `4★` blind ratings from Rounds 101–104) with MP3 renders, 50 Hz `YM6` register streams, three-channel MIDI files, and an offline/GitHub Pages 3-channel piano-roll player. Rebuild it anytime with `python tools/build_gallery.py`.
+
+The earlier [example collection](examples/README.md) contains **18 tracks rated exactly 4** from the original December 1 review. Its offline EN/RU listening page and full archive are available in [Releases](https://github.com/altsoph/AI4AY/releases/tag/examples-2026-12-01). To download and verify them into this checkout:
 
 ```powershell
 python tools/download_examples.py

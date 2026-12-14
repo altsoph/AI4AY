@@ -9,7 +9,7 @@
 <p hidden="" id="error" role="alert"></p>
 <!--WORKBENCH-CONTROLS-->
 <div class="workspace">
-<section aria-label="Track variants" class="catalog" data-i18n-aria-label="Варианты мелодий" id="catalog"><div aria-label="Collection" class="catalog-filter" data-i18n-aria-label="Подборка" role="group"><button aria-pressed="true" data-i18n="Все" data-source="all">All</button><button aria-pressed="false" data-source="ace-step">ACE</button><button aria-pressed="false" data-source="skytnt">SkyTNT</button></div></section>
+<section aria-label="Track variants" class="catalog" data-i18n-aria-label="Варианты мелодий" id="catalog"><div aria-label="Collection" class="catalog-filter" data-i18n-aria-label="Подборка" role="group"><button aria-pressed="true" data-i18n="Все" data-source="all">All</button><button aria-pressed="false" data-source="dizzy-heritage" data-i18n="Наследие Dizzy" hidden="">Dizzy heritage</button><button aria-pressed="false" data-source="ace-step">ACE</button><button aria-pressed="false" data-source="skytnt">SkyTNT</button></div></section>
 <section aria-label="Player and review" class="listen" data-i18n-aria-label="Прослушивание и отзыв" hidden="" id="listen">
 <div class="player-top"><span class="eyebrow" data-i18n="СЕЙЧАС ВЫБРАНО">Selected track</span><button class="quiet" data-i18n="Ссылка на вариант" id="copy-link">Copy track link</button></div>
 <h2 id="track-title"></h2><p class="muted" data-i18n="Выбранный трек сейчас скрыт фильтрами; прослушивание и отзыв доступны." hidden="" id="selection-filter-note">The selected track is hidden by the filters. You can still listen and review it.</p><p class="muted" id="track-meta"></p>
@@ -28,7 +28,7 @@
 <div class="save-row"><span id="save-status" role="status"></span><button class="quiet" data-i18n="Повторить сохранение" hidden="" id="retry">Retry saving</button></div>
 </fieldset>
 <!--TRACK-EXPORT-->
-<details class="downloads"><summary data-i18n="Скачать музыку и посмотреть параметры">Download music and inspect parameters</summary><div id="downloads"></div><p id="parameters"></p><p id="track-method"></p><p class="muted" id="source-note"></p></details>
+<details class="downloads" id="technical-details"><summary data-i18n="Скачать музыку и посмотреть параметры">Download music and inspect parameters</summary><div id="downloads"></div><p id="parameters"></p><p id="track-method"></p><p class="muted" id="source-note"></p></details>
 </section>
 </div>
 <!--METHOD-->

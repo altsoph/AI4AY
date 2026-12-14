@@ -37,7 +37,7 @@ class Jobs:
         model=request.get('model','both');preset=request.get('preset','custom');count=request.get('count',1)
         for key in ['prompt','title','description']:
             if key in request and not isinstance(request[key],str):raise AppError(400,'Ожидается текст: '+key)
-        if model not in ['ace','sky','both'] or type(count)!=int or not 1<=count<=10:raise AppError(400,'Выберите модель и 1–10 вариантов')
+        if model not in ['ace','sky','both','heritage'] or type(count)!=int or not 1<=count<=10:raise AppError(400,'Выберите модель и 1–10 вариантов')
         primer=None
         if request.get('primerBase64'):
             if model=='ace' or preset=='all':raise AppError(400,'Для MIDI-зачина выберите SkyTNT и одну тему')
@@ -47,9 +47,17 @@ class Jobs:
         key=request.get('key');meter=request.get('meter')
         if key and (not isinstance(key,str) or not re.fullmatch(r'(?:[0-9]|1[01]):(?:major|minor)',key)):raise AppError(400,'Некорректная тональность')
         if meter and meter not in ['4/4','3/4','6/8','2/4']:raise AppError(400,'Некорректный размер')
-        if preset=='custom':
+        if model=='heritage' and preset in ['custom','all']:
+            heritage_items=copy.deepcopy(read_json(self.root/'presets/dizzy_heritage.json')['themes'])
+            if preset=='all':selected=heritage_items
+            else:
+                p=copy.deepcopy(heritage_items[0]);title=request.get('title','Новая мелодия').strip()
+                if not 1<=len(title)<=160:raise AppError(400,'Нужны название и музыкальное описание')
+                p.update(title=title,brief=request.get('description','').strip()[:10000] or p['brief'],source='dizzy-heritage')
+                selected=[p]
+        elif preset=='custom':
             prompt=request.get('prompt','').strip();title=request.get('title','Новая мелодия').strip()
-            if (model!='sky' and not 5<=len(prompt)<=3000) or not 1<=len(title)<=160:raise AppError(400,'Нужны название и музыкальное описание')
+            if (model not in ['sky','heritage'] and not 5<=len(prompt)<=3000) or not 1<=len(title)<=160:raise AppError(400,'Нужны название и музыкальное описание')
             p=new_style();p.update(title=title,brief=request.get('description','').strip()[:10000] or prompt,captions=[prompt]);selected=[p]
         elif preset=='all':selected=copy.deepcopy(self.presets)
         else:
@@ -83,7 +91,8 @@ class Jobs:
                 if preset!='custom' and request.get('prompt','').strip():
                     if len(selected)>1:raise AppError(400,'Свободный текст задаётся для одной темы')
                     item['captions']=[request['prompt'].strip()[:3000]]
-                if model!='sky' and not item['captions'][0].strip():raise AppError(400,'Enter a musical description for ACE')
+                if model not in ['sky','heritage'] and not item.get('captions',[''])[0].strip():raise AppError(400,'Enter a musical description for ACE')
+                if model=='heritage':item['source']='dizzy-heritage'
                 if model!='ace' and item.get('primerBase64') and len(selected)>1:
                     item['primerFile']='primer-'+item['theme']+'.mid'
                 # The audio must contain the requested phrase before transcription.
@@ -154,7 +163,7 @@ class Jobs:
                 pending=copy.deepcopy(cfg);pending['seedBase']=cfg['seedBase']+(attempt+1)*50000;pending['prompts']=[]
                 for p in failed:
                     p=copy.deepcopy(p);p['id']=re.sub(r'-retry\d+$','',p['id'])+'-retry'+str(attempt+2);pending['prompts'].append(p)
-        if state['model'] in ['sky','both']:
+        if state['model'] in ['sky','both','heritage']:
             self.call(ident,[py('sky'),script('generate_sky_batch.py'),'--config',run/'job-config.json','--max-attempts','12'],'SkyTNT: генерация и отбор',env,allow_failure=True)
         generated=run/'generated'
         if not generated.exists() or not list(generated.glob('*.json')):raise RuntimeError('Генерация не дала пригодных результатов. Подробности в журнале.')

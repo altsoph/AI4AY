@@ -284,5 +284,14 @@
   "Загрузка модели": "Loading model",
   "Генерация аудио": "Generating audio",
   "Продолжение MIDI": "Continuing MIDI",
-  "Добавление треков в библиотеку": "Adding tracks to the library"
+  "Добавление треков в библиотеку": "Adding tracks to the library",
+  "Наследие Dizzy": "Dizzy heritage",
+  "Наследие Dizzy · вариации по ДНК": "Dizzy heritage · DNA variations",
+  "Наследие: {lineage}.": "Lineage: {lineage}.",
+  "Форма: {form}.": "Form: {form}.",
+  "Бесшовное кольцо с {time}.": "Seamless loop from {time}.",
+  "Слепая разметка": "Blind review",
+  "Слепой образец · {code}": "Blind sample · {code}",
+  "Образец {code}": "Sample {code}",
+  "Слепое прослушивание · три канала AY": "Blind listening · three AY channels"
 }

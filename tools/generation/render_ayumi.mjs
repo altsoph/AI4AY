@@ -36,9 +36,9 @@ for(const track of manifest.tracks){
  const song=readYM(await readFile(resolve(dest,track.files.ym))),result=render(song,track.duration);
  track.files.ayumi=track.id+'-ayumi.wav';track.ayumi=result.stats;
  await writeFile(resolve(dest,track.files.ayumi),result.bytes);
- if(['revision-02','ace-step','skytnt'].includes(track.source)){
+ if(['revision-02','ace-step','skytnt','dizzy-heritage'].includes(track.source)){
   const solo={...song,registers:Uint8Array.from(song.registers)};
-  for(let f=0;f<song.frames;f++){solo.registers[f*14+9]=0;solo.registers[f*14+10]=0;solo.registers[f*14+7]|=54;}
+  for(let f=0;f<song.frames;f++){solo.registers[f*14+9]=0;solo.registers[f*14+10]=0;solo.registers[f*14+7]|=54;solo.registers[f*14+13]=255;}
   track.files.lead=track.id+'-lead.wav';await writeFile(resolve(dest,track.files.lead),render(solo,track.duration).bytes);
  }
  console.log(track.id,'AYumi',track.duration+'s','RMS',result.stats.rms.toFixed(3));

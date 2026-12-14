@@ -1,0 +1,356 @@
+{
+  "format": "ai4ay-finalists-gallery",
+  "chip": "AY-3-8910 (1.7734 MHz ZX Spectrum clock, 50 Hz YM6 frame rate, Ayumi renderer)",
+  "selection": "Blind-reviewed finalists rated 4-5 stars (Rounds 101-104)",
+  "count": 12,
+  "tracks": [
+    {
+      "id": "r103-sky-kingfisher-ballad-1",
+      "round": "103",
+      "title": "Берег зимородка · SkyTNT",
+      "cleanTitle": "Берег зимородка",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 5,
+      "decision": "keep",
+      "key": "E Minor",
+      "bpm": 107.1,
+      "meter": "4/4",
+      "duration": 107.5,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → AA'(var) → BB'(duet) → A(+2)→A'(+4) → AA'(modal) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Певучая старинная баллада в ми миноре на 107 BPM: короткая тема с внутренней рифмой, ступенчатая секвенция (+2 → +4 пт) по схеме Dizzy 6 и просветление в одноимённом мажоре.",
+      "seed": 20272158,
+      "files": {
+        "mp3": "media/r103-sky-kingfisher-ballad-1.mp3",
+        "ym": "media/r103-sky-kingfisher-ballad-1.ym",
+        "midi": "media/r103-sky-kingfisher-ballad-1.mid"
+      },
+      "sha256": {
+        "mp3": "916182a919ccec9bbeee24f40f06f2702332d71cb65bbf89d70ef4d1fba5a818",
+        "ym": "3a6f508bf7757b2b8517bd1280f9141095e7b6548854b03d06e506d05f1ab643",
+        "midi": "84e1317b6973d5840398eb23659dc1a7f8a46e9e530ecb985e65ee1b223cbfb4"
+      }
+    },
+    {
+      "id": "r104-heritage-alchemist-clocktower-1",
+      "round": "104",
+      "title": "Часовая башня старого звездочёта · Dizzy DNA",
+      "cleanTitle": "Часовая башня старого звездочёта",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "A Minor",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "Dizzy 8 (Wonderful Dizzy) · Sergey Kosov style",
+      "brief": "Загадочный замковый танец на 120 BPM по композиционной арке Wonderful Dizzy: выразительный минорный мотив, просветление в одноимённом ля мажоре, каноническое эхо и лёгкий прозрачный бас без перегруза.",
+      "seed": 20291788,
+      "files": {
+        "mp3": "media/r104-heritage-alchemist-clocktower-1.mp3",
+        "ym": "media/r104-heritage-alchemist-clocktower-1.ym",
+        "midi": "media/r104-heritage-alchemist-clocktower-1.mid"
+      },
+      "sha256": {
+        "mp3": "530746f6366a275944d38a11601e22190ec1e211d1c4991518de10d4ff7bbc0f",
+        "ym": "364914deaf11da22d1f52c1494c93092b9fc5adca9548a6a3689e109669aac64",
+        "midi": "8341cf644e9348609037ad1bf24e794a883d2922ba67e3f6a16d0a17983af31e"
+      }
+    },
+    {
+      "id": "r104-heritage-cloud-castle-minuet-1",
+      "round": "104",
+      "title": "Менуэт облачных башен · Dizzy DNA",
+      "cleanTitle": "Менуэт облачных башен",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "Eb Major",
+      "bpm": 107.1,
+      "meter": "3/4",
+      "duration": 80.6,
+      "macrostructure": "seymour_ternary_ballad",
+      "formSummary": "AA'(flute) → BB' → AA'(modal) → CC'(+5st) → AA'(+2st) → AA'(home)↺",
+      "lineage": "Dizzy 4 (Magicland Title) · David Whittaker style",
+      "brief": "Воздушный английский менуэт 3/4 на 107 BPM по мотивам фактуры титульной темы Magicland: прозрачная певучая мелодия, мягкие лютневые волны и редкие клавесинные искорки.",
+      "seed": 20291581,
+      "files": {
+        "mp3": "media/r104-heritage-cloud-castle-minuet-1.mp3",
+        "ym": "media/r104-heritage-cloud-castle-minuet-1.ym",
+        "midi": "media/r104-heritage-cloud-castle-minuet-1.mid"
+      },
+      "sha256": {
+        "mp3": "72475e5fc120ffc70122b4ebd313a27687d4a97dba5720ea70380b654553d77d",
+        "ym": "2ba6e8ced79cfcc7ff77b8a65d1c6f095cd04754e168660d81b0f986640f4886",
+        "midi": "0a9450585c722d279bd58055cf65f484b24fdc335cae240b5bf8c25e2dcfbabc"
+      }
+    },
+    {
+      "id": "r104-sky-willow-brook-air-1",
+      "round": "104",
+      "title": "Ивовый ручей за мельницей · SkyTNT",
+      "cleanTitle": "Ивовый ручей за мельницей",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "A Minor",
+      "bpm": 107.1,
+      "meter": "4/4",
+      "duration": 125.4,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Певучая английская баллада 4/4 в ля миноре на 107 BPM: короткий 4-тактовый хук SkyTNT, ступенчатая секвенция Dizzy 6 (+2 -> +4 пт), контрастный лютневый эпизод C и просветление в одноимённом мажоре.",
+      "seed": 20271889,
+      "files": {
+        "mp3": "media/r104-sky-willow-brook-air-1.mp3",
+        "ym": "media/r104-sky-willow-brook-air-1.ym",
+        "midi": "media/r104-sky-willow-brook-air-1.mid"
+      },
+      "sha256": {
+        "mp3": "b104355ec8e86836614e534dbdb73164a3e72d1685a4a911e236b1fabfed8b36",
+        "ym": "ee9a6085dd1f6fb6e40c642e0d757dee7c606f7333ba37350acf9c0ac1cf088e",
+        "midi": "3899368977bdc6967a44649f1ab02685eb343d5077cc6fe9c89569e71874a91b"
+      }
+    },
+    {
+      "id": "r103-heritage-oak-hollow-pastoral-1",
+      "round": "103",
+      "title": "Тропинка в старом дубовом лесу · Dizzy DNA",
+      "cleanTitle": "Тропинка в старом дубовом лесу",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "E Minor",
+      "bpm": 107.1,
+      "meter": "4/4",
+      "duration": 107.5,
+      "macrostructure": "seymour_ternary_ballad",
+      "formSummary": "AA'(flute) → AA'(3rds) → AA'(modal) → BB' → AA'(+5st) → AA'(home)↺",
+      "lineage": "Dizzy 6 (Prince of the Yolkfolk) · David Whittaker style",
+      "brief": "Средневековая английская прогулка на оживлённых 107 BPM с ДНК Dizzy 6: пунктирный шаг с шестнадцатыми, старинная дорийская секста, синкопированный фолк-бас и модуляция на тон вверх.",
+      "seed": 20291654,
+      "files": {
+        "mp3": "media/r103-heritage-oak-hollow-pastoral-1.mp3",
+        "ym": "media/r103-heritage-oak-hollow-pastoral-1.ym",
+        "midi": "media/r103-heritage-oak-hollow-pastoral-1.mid"
+      },
+      "sha256": {
+        "mp3": "cf265d76e49767ec8ee3d6892fcfed9c4f470efbc835e432330ebcf517fe57b1",
+        "ym": "39854612f09e667c5fa4de04376d48325c34c66228f4454e6fde64f0b4275def",
+        "midi": "c8a31da4c7a18f37f4d08f5ce648d14cec81eb1153bc2d7b23b7a671cba55e2c"
+      }
+    },
+    {
+      "id": "r103-heritage-witchwood-bridge-1",
+      "round": "103",
+      "title": "Мост через заколдованный ручей · Dizzy DNA",
+      "cleanTitle": "Мост через заколдованный ручей",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "D Minor",
+      "bpm": 125,
+      "meter": "6/8",
+      "duration": 69.1,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → AA'(var) → BB'(duet) → A(+2)→A'(+4) → AA'(modal) → AA'(home)↺",
+      "lineage": "Dizzy 4 (Magicland Game) · David Whittaker style",
+      "brief": "Неторопливая сказочная джига 6/8 с ДНК Magicland Dizzy: плавный шаг 83 пульса/мин (без суеты), нисходящий по ступеням бас, переплетение флейты с лютней и три разные темы A, B, C без зацикленных повторов.",
+      "seed": 20291559,
+      "files": {
+        "mp3": "media/r103-heritage-witchwood-bridge-1.mp3",
+        "ym": "media/r103-heritage-witchwood-bridge-1.ym",
+        "midi": "media/r103-heritage-witchwood-bridge-1.mid"
+      },
+      "sha256": {
+        "mp3": "2ea118473aab0c382b09cc58c76b48e8edd9990f808bcf758847eb24ba1f0297",
+        "ym": "ad914dfccc5f92c60690c436b561b83a1a1a5303d1b9d9482047835c7c18c5e9",
+        "midi": "abf0114e2dc50485cdb899f8fb7943e58d70181b3e48387c655593b8009ec4c8"
+      }
+    },
+    {
+      "id": "r103-sky-millpond-hornpipe-1",
+      "round": "103",
+      "title": "Старая мельница у брода · SkyTNT",
+      "cleanTitle": "Старая мельница у брода",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "G Major",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy4_magicland_rondo",
+      "formSummary": "AA'(flute) → AA'(duet) → BB' → AA'(lute) → AA'(modal) → AA'(+2st) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Английский хорнпайп 4/4 из короткого 4-тактового ядра, механически развёрнутый по рондо Magicland (смена флейты, терцового дуэта Уиттакера, лютни, одноимённого минора и сдвига +2 пт).",
+      "seed": 20271960,
+      "files": {
+        "mp3": "media/r103-sky-millpond-hornpipe-1.mp3",
+        "ym": "media/r103-sky-millpond-hornpipe-1.ym",
+        "midi": "media/r103-sky-millpond-hornpipe-1.mid"
+      },
+      "sha256": {
+        "mp3": "ca4aa9a708495295c468ae79442722d01115b34d6f1b6770ed0e43edb5d2eab9",
+        "ym": "35d21cf56a7949777a51b9544e092a18cb5b36265383f4425c9d545f9e327d9d",
+        "midi": "d7cfc3075ba91ba9bc0e5bacfdb1f1c18af6d9f880d77e9f53cd01ff5e55155f"
+      }
+    },
+    {
+      "id": "r101-heritage-fantasy-courtyard-1",
+      "round": "101",
+      "title": "Двор зачарованного замка · Dizzy DNA",
+      "cleanTitle": "Двор зачарованного замка",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "G Major",
+      "bpm": 150,
+      "meter": "4/4",
+      "duration": 102.4,
+      "macrostructure": "whittaker_rondo_mod2",
+      "formSummary": "Intro(4b) → A(I) → A'(+12) → B → A(swap) → C(ep) → B(+2st) → A(+2st) → Turn(4b)↺",
+      "lineage": "Dizzy 3 (Fantasy World) · David Whittaker style",
+      "brief": "Бодрый замковый хорнпайп по мотивам приёмов Dizzy 3: секундное опевание с радостным взлётом, прыгучий октавный бас Уиттакера, октавное раскрытие темы, минорный эпизод и модуляция на тон вверх с бесшовным возвратом в петлю.",
+      "seed": 20291219,
+      "files": {
+        "mp3": "media/r101-heritage-fantasy-courtyard-1.mp3",
+        "ym": "media/r101-heritage-fantasy-courtyard-1.ym",
+        "midi": "media/r101-heritage-fantasy-courtyard-1.mid"
+      },
+      "sha256": {
+        "mp3": "bb022fd5aebae44601e1edc1e97b7cec8acfea65067875a5b4cb5353f5928703",
+        "ym": "2ae0ace2e79522413d6adbd4729820895f8a2429f88091408067a5043998d3b0",
+        "midi": "5e007783829be248ea27fd2bd0b8780d326dd184814c68db9808f6f321ee32fa"
+      }
+    },
+    {
+      "id": "r101-sky-abbey-undercroft-1",
+      "round": "101",
+      "title": "Тайный ход под аббатством · SkyTNT",
+      "cleanTitle": "Тайный ход под аббатством",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "D Minor",
+      "bpm": 150,
+      "meter": "4/4",
+      "duration": 102.4,
+      "macrostructure": "wonderful_modal_arch",
+      "formSummary": "Intro(4b) → A → A'(env) → B → A(modal) → C(+5st) → B(+5st) → A(climax) → Turn(4b)↺",
+      "lineage": "",
+      "brief": "Средневековый замковый танец в ре миноре: гармонический вводный тон и дорийские обороты, смена одноимённого лада (минор ↔ мажор), трекерные 50 Гц аккорды и envelope-bass на кульминации.",
+      "seed": 20271818,
+      "files": {
+        "mp3": "media/r101-sky-abbey-undercroft-1.mp3",
+        "ym": "media/r101-sky-abbey-undercroft-1.ym",
+        "midi": "media/r101-sky-abbey-undercroft-1.mid"
+      },
+      "sha256": {
+        "mp3": "0f567fcf5f31f76549caacfbe28ec9f845f463d63e203db771eceb945de52f75",
+        "ym": "132904bb17523744e18bc07bbc0d71c9b1e1c81dc21bdcac6eacfef45e8fd1f1",
+        "midi": "efdb7a6454bd34da06813fd20f96a601df67dd89b1500342ddb42bc6eba33e7f"
+      }
+    },
+    {
+      "id": "r104-sky-thimble-fair-jig-1",
+      "round": "104",
+      "title": "Ярмарка в Напёрстковой долине · SkyTNT",
+      "cleanTitle": "Ярмарка в Напёрстковой долине",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "",
+      "key": "G Major",
+      "bpm": 125,
+      "meter": "6/8",
+      "duration": 80.6,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Оживлённая, но не суетливая английская джига 6/8 в соль мажоре: короткий запоминающийся мотив в парных квадратах Wonderful Dizzy с темами A, B и C (+5 пт) и прозрачным двухголосием.",
+      "seed": 20272184,
+      "files": {
+        "mp3": "media/r104-sky-thimble-fair-jig-1.mp3",
+        "ym": "media/r104-sky-thimble-fair-jig-1.ym",
+        "midi": "media/r104-sky-thimble-fair-jig-1.mid"
+      },
+      "sha256": {
+        "mp3": "b1c8c485c63ece377d87e8042b86f012108357bed989539dd285f34a54a48b07",
+        "ym": "d72c081d6484c81bf6fb3bb0983825a87bf37c4eadc6703548abd13fb16a7a3d",
+        "midi": "8311e6aa67b831aec30f393f6a7e7e50780f3b80e6b48a72f2abe2c1d0700c5b"
+      }
+    },
+    {
+      "id": "r103-sky-applecart-jig-1",
+      "round": "103",
+      "title": "Яблочная повозка на ярмарке · SkyTNT",
+      "cleanTitle": "Яблочная повозка на ярмарке",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "",
+      "key": "C Major",
+      "bpm": 125,
+      "meter": "6/8",
+      "duration": 80.6,
+      "macrostructure": "dizzy4_magicland_rondo",
+      "formSummary": "AA'(flute) → AA'(duet) → BB' → AA'(lute) → AA'(modal) → AA'(+2st) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Неторопливая английская джига 6/8 из короткого запоминающегося хука, проведённого по рондо Magicland с терцовым дуэтом, сменой тембра на лютню и транспозицией.",
+      "seed": 20272350,
+      "files": {
+        "mp3": "media/r103-sky-applecart-jig-1.mp3",
+        "ym": "media/r103-sky-applecart-jig-1.ym",
+        "midi": "media/r103-sky-applecart-jig-1.mid"
+      },
+      "sha256": {
+        "mp3": "397809985c830e1f33932d58fe53e6480112f03378ccf9db48b88aa0390b5eea",
+        "ym": "57d66bb78bbaecebe399c22b67412488b39137e34e73615bf277dc1847b4eec1",
+        "midi": "7259aa5aaab50261eba4637aad25aa48535adc3369eb3fda03b076950d3c8ac0"
+      }
+    },
+    {
+      "id": "r103-sky-cobblestone-march-1",
+      "round": "103",
+      "title": "Прогулка по булыжной мостовой · SkyTNT",
+      "cleanTitle": "Прогулка по булыжной мостовой",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "",
+      "key": "D Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(duet) → BB' → AA'(+5st) → BB'(+2st) → AA'(lute) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Георгианский городской контрданс на 120 BPM: короткая рифмованная тема AA в парных квадратах со сдвигами тональности (+5 пт и +2 пт) и двухголосным дуэтом.",
+      "seed": 20272466,
+      "files": {
+        "mp3": "media/r103-sky-cobblestone-march-1.mp3",
+        "ym": "media/r103-sky-cobblestone-march-1.ym",
+        "midi": "media/r103-sky-cobblestone-march-1.mid"
+      },
+      "sha256": {
+        "mp3": "ecf9de1b969a8ed3fe3158051a4371f3e69e7f1248083a76d77225990a99fda6",
+        "ym": "7ac65b1978eba5fc61ac459102faed8a618716831fec85bad4b5e58f60b4f522",
+        "midi": "aa620bd7e64b8b94abc064527469223667002f00be12e095f37515efb65f8aa4"
+      }
+    }
+  ]
+}

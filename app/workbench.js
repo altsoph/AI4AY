@@ -9,8 +9,9 @@ function saveSelection(){try{localStorage.setItem('ai4ay:export-selection',JSON.
 let templateRevision=0;
 function syncForm(load=false){
  const model=$('gen-model').value,custom=$('gen-preset').value==='custom',all=$('gen-preset').value==='all';
- $('gen-prompt-wrap').hidden=all||model==='sky';$('gen-title-wrap').hidden=all;$('gen-description-wrap').hidden=all;$('gen-duration').disabled=model==='sky';
- $('gen-midi-wrap').hidden=model==='ace'||all;
+ const symbolic=model==='sky'||model==='heritage';
+ $('gen-prompt-wrap').hidden=all||symbolic;$('gen-title-wrap').hidden=all;$('gen-description-wrap').hidden=all;$('gen-duration').disabled=symbolic;
+ $('gen-midi-wrap').hidden=model==='ace'||model==='heritage'||all;
  ui($('gen-explanation'),()=>t(model==='ace'?'ACE получает музыкальное описание. Исходная запись и адаптация в AY сохраняются отдельно.':'SkyTNT продолжает MIDI, а не текст. Без своего MIDI используется нейтральный зачин или ноты шаблона.'));
  const preset=presets.find(p=>p.theme===$('gen-preset').value);
  if(load&&preset){$('gen-prompt').value=preset.captions[0];$('gen-title').value=preset.title;$('gen-title').dataset.i18nDirty='true';$('gen-description').value=preset.brief;$('gen-bpm').value=preset.bpm;$('gen-meter').value=preset.meter.join('/');$('gen-key').value=(preset.root%12)+':'+(preset.scale[2]===3?'minor':'major');$('gen-midi').value='';$('clear-primer').checked=false;}
@@ -58,7 +59,7 @@ function showProgress(container,job,heading=false){
  container.dataset.status=job.status;bar.setAttribute('aria-busy',String(job.status==='running'));
  ui(bar,'Прогресс генерации',{},'aria-label');
  const title=container.querySelector('.progress-heading');title.hidden=!heading;
- ui(title,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT'}[job.model]||job.model} · ${t(job.message)}`);
+ ui(title,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT',heritage:'Dizzy DNA'}[job.model]||job.model} · ${t(job.message)}`);
  ui(container.querySelector('.progress-count'),()=>[
   !terminal&&!waiting&&known?t('Обработано на этапе: {done} / {total}',{done,total}):'',
   t('Подготовлено треков: {ready} / {total}',{ready,total:job.requested})
@@ -86,7 +87,7 @@ async function pollJobs(){
   $('jobs-list').replaceChildren();ui($('jobs-count'),()=>t(String(jobs.length)));
   for(const job of jobs.slice(0,20)){
    const article=document.createElement('article');article.className='job';article.dataset.job=job.id;
-   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');ui(label,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT'}[job.model]||job.model} · ${t(job.message)}`);row.append(label);
+   const row=document.createElement('div');row.className='job-head';const label=document.createElement('strong');ui(label,()=>`#${job.id} · ${{ace:'ACE',sky:'SkyTNT',both:'ACE + SkyTNT',heritage:'Dizzy DNA'}[job.model]||job.model} · ${t(job.message)}`);row.append(label);
    const action=(text,handler)=>{const button=document.createElement('button');button.type='button';ui(button,()=>t(text));button.addEventListener('click',handler);row.append(button);};
    if(['queued','running'].includes(job.status))action('Остановить',async()=>{try{await api(`/api/jobs/${job.id}/cancel`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
    if(['failed','partial','interrupted','cancelled'].includes(job.status))action('Продолжить',async()=>{try{await api(`/api/jobs/${job.id}/retry`,'POST',{});await pollJobs();}catch(e){message('generation-status',e.message,true);}});
