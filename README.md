@@ -2,7 +2,7 @@
 
 Generate music locally with ACE-Step or SkyTNT, adapt it to three AY/YM channels, compare versions and keep the tracks you like.
 
-[Русская инструкция](README.ru.md) · [Finalists gallery](gallery/README.md) · [Rated-4 examples](examples/README.md) · [Components and licenses](THIRD_PARTY.md)
+[Live showcase & gallery](https://altsoph.github.io/AI4AY/) · [Русская инструкция](README.ru.md) · [Finalists gallery](gallery/README.md) · [Rated-4 examples](examples/README.md) · [Components and licenses](THIRD_PARTY.md)
 
 ## Run
 
