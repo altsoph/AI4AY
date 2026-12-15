@@ -334,6 +334,23 @@ HTML_TEMPLATE = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>AI4AY · 3-Channel AY-3-8910 / YM2149 Chiptune Workstation &amp; Gallery</title>
 <meta name="description" content="Local neural + algorithmic music composition for the 3-channel AY-3-8910 / YM2149 chip: curated ZX Spectrum chiptune gallery, live 3-channel piano roll, YM6 hardware register streams, and architecture overview.">
+<meta name="theme-color" content="#18191b">
+<link rel="canonical" href="https://altsoph.github.io/AI4AY/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="AI4AY">
+<meta property="og:url" content="https://altsoph.github.io/AI4AY/">
+<meta property="og:title" content="AI4AY · 3-Channel AY-3-8910 / YM2149 Chiptune Workstation &amp; Gallery">
+<meta property="og:description" content="Neural + algorithmic 3-channel ZX Spectrum chiptune workstation: __FINALIST_COUNT__ curated finalists, live 3-channel piano roll, 6 AY ensembles, 50 Hz YM6 register streams, and Ayumi emulation.">
+<meta property="og:image" content="https://altsoph.github.io/AI4AY/og-preview.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta property="og:image:alt" content="AI4AY 3-channel AY-3-8910 chiptune workstation logo and piano roll preview">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI4AY · 3-Channel AY-3-8910 / YM2149 Chiptune Workstation &amp; Gallery">
+<meta name="twitter:description" content="Neural + algorithmic 3-channel ZX Spectrum chiptune workstation: __FINALIST_COUNT__ curated finalists, live 3-channel piano roll, 6 AY ensembles, 50 Hz YM6 register streams, and Ayumi emulation.">
+<meta name="twitter:image" content="https://altsoph.github.io/AI4AY/og-preview.png">
+<meta name="twitter:image:alt" content="AI4AY 3-channel AY-3-8910 chiptune workstation logo and piano roll preview">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
@@ -1247,13 +1264,15 @@ def main():
         if old_f.stem not in expected_ids:
             old_f.unlink()
 
-    # Copy 09-Alien brand icons into gallery/
+    # Copy 09-Alien brand icons & 1280x640 Open Graph social preview into gallery/
     brand_dir = ROOT / 'assets/brand'
     if brand_dir.exists():
         shutil.copy2(brand_dir / 'favicon.svg', dest / 'favicon.svg')
         shutil.copy2(brand_dir / 'favicon.ico', dest / 'favicon.ico')
         shutil.copy2(brand_dir / '32.png', dest / 'icon-32.png')
         shutil.copy2(brand_dir / '256.png', dest / 'logo-256.png')
+        if (brand_dir / 'social-preview.png').exists():
+            shutil.copy2(brand_dir / 'social-preview.png', dest / 'og-preview.png')
 
     # Assign chronological Roman numerals (I / II / III) to multi-version themes regardless of playlist interleaving
     slug_members = collections.defaultdict(list)
