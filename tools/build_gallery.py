@@ -1372,7 +1372,8 @@ def main():
     readme_md = (
         '# AI4AY Static Showcase & Finalists Gallery\n\n'
         'Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**\n\n'
-        f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions**.\n\n'
+        f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions** (`15 × 5★` and `5 × 4★`, zero duplicate seeds).\n\n'
+        '- Covers **6 distinct AY-3-8910 instrument & octave ensembles** (celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8\'+4\'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass, and singing flute & lute) across **9 classic ZX Spectrum macrostructures**, 16 keys, and `94–150 BPM`.\n'
         '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, clickable macrostructure sections, and seamless loop).\n'
         '- `media/*.mp3` — cycle-accurate AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
         '- `media/*.ym` — 50 Hz `YM6` hardware register streams for ZX Spectrum / Atari ST / YM players.\n'

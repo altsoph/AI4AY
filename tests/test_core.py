@@ -63,8 +63,12 @@ class DurableState(unittest.TestCase):
             jobs.templates.delete(ident,2)
             self.assertEqual(jobs.presets,[])
             self.assertEqual(config.read_bytes(),frozen)
-            sky=jobs.submit(dict(model='sky',title='My melody'))
+            sky=jobs.submit(dict(model='sky',title='My melody',instrumentProfile='harpsichord_consort',seedArchetype='baroque_motor_16th'))
             self.assertEqual(sky['requested'],1)
+            sky_cfg=json.loads((self.library.data/sky['config']).read_text(encoding='utf8'))
+            self.assertEqual(sky_cfg['prompts'][0]['instrumentProfile'],'harpsichord_consort')
+            self.assertEqual(sky_cfg['prompts'][0]['seedArchetype'],'baroque_motor_16th')
+            with self.assertRaises(AppError):jobs.submit(dict(model='sky',title='Bad',instrumentProfile='nonexistent'))
         finally:jobs.close()
     def test_child_group_stop(self):
         marker=Path(self.tmp.name)/'child-survived'

@@ -32,7 +32,7 @@ Generation requires an NVIDIA GPU and compatible CUDA driver. Tested with Window
 - Start with **No template**. Enter your own title and description, choose a model, tempo, key and meter. Themes are not restricted to a built-in list.
 - **ACE-Step** generates audio from the musical description. Basic Pitch transcribes notes; the tool builds a three-channel arrangement.
 - **SkyTNT** continues MIDI, not prose. Upload your own primer (up to 64 KB), use the notes saved in a template, or choose from **11 opening seed archetypes** (`Auto · diverse openings` by default). Short four-bar melodic hooks are expanded mechanically into classic looped AY macrostructures and voiced across **six AY-3-8910 instrument & octave ensembles** (`Auto · diverse ensembles & octaves` by default, or manual choice of celesta `+1 oct`, baritone cello `−1 oct` + bells, baroque `8'+4'` harpsichord, bowed fade-in swell, `R13` analog sawtooth synth bass, or singing flute & lute).
-- **Dizzy DNA (`heritage`)** combines transformed two-bar motifs from classic British adventure soundtracks (`presets/dizzy_heritage.json`) with SkyTNT answers and mechanical macrostructures.
+- **Heritage DNA (`heritage`)** combines transformed two-bar motivic seeds inspired by classic 1980s ZX Spectrum soundtracks (`presets/dizzy_heritage.json`) with SkyTNT answers, **10 mechanical game macrostructures** (stepping sequences, palindrome arches, escalating choruses, progressive `1→2→3` channel passacaglias, baritone-bell swaps, and non-repeating overture + game loop), and the six AY-3-8910 ensembles.
 - **Blind review mode** (`?blind=1` or the header toggle) shuffles tracks deterministically under three-character blind codes and hides titles, models, prompts and raw audio until unblinded.
 - Save the form as a template, update it or delete it. Templates, including uploaded MIDI primers, live in `data/templates.json`. **Add example templates** imports optional starting points; they are editable and are not required for generation.
 - Jobs store a snapshot of their inputs. Editing or removing a template does not change an existing job or generated track.
@@ -40,7 +40,7 @@ Generation requires an NVIDIA GPU and compatible CUDA driver. Tested with Window
 - Compare the original ACE recording, AY arrangement, isolated melody and YM2149 version. Review with a rating, keep/revise/reject decision, timestamped comments and an editable description.
 - Filter and sort by rating, decision, comments and review state. Track links preserve the selection. Browser preferences and unfinished edits survive a reload.
 
-Automatic checks flag repetition, gaps, leaps, key violations and some harmony problems. They are not a musical taste score. Generation may retry; intermediate attempts and checks remain available. Loops are playback repeats, not a guarantee of seamless loop points.
+Automatic checks flag repetition, gaps, leaps, key violations, channel sparsity and lead-bass minor-9th clashes. They are not a musical taste score. Generation may retry; intermediate attempts and checks remain available. Symbolic macrostructure tracks compile with a dominant turnaround pickup and a `YM6` `loopFrame` pointer (including one-shot overtures that loop back to bar 9); older imported or raw audio clips simply repeat from the start.
 
 ## Export and examples
 
@@ -70,6 +70,7 @@ Python's standard library runs the HTTP server and job queue. The interface is p
 
 ```powershell
 python tools/build_interface.py
+python tools/build_gallery.py
 python -m unittest discover -s tests -p test_core.py -v
 python tests/templates_browser.py
 python tests/progress_browser.py
