@@ -46,7 +46,7 @@ Automatic checks flag repetition, gaps, leaps, key violations and some harmony p
 
 Export the current audio version as MP3, one complete track as ZIP, or a selection as a combined ZIP. Full exports include available WAV/MP3, MIDI, YM6, prompts, model/code revisions, seed and sampler settings, descriptions, reviews, automatic checks, intermediate files and processing sources. SHA-256 covers every archive member. Model weights are referenced, not duplicated. Early imported tracks may lack later-added job logs.
 
-The in-repo **[Finalists gallery](gallery/README.md)** (`gallery/index.html`) contains **25 blind-selected AY-3-8910 finalists** (`5★` and `4★` blind ratings from Rounds 101–106, featuring the combined groove + tracker chip-FX `synergy` engine) with MP3 renders, 50 Hz `YM6` register streams, three-channel MIDI files, and an offline/GitHub Pages 3-channel piano-roll player. Rebuild it anytime with `python tools/build_gallery.py`.
+The in-repo **[Finalists gallery](gallery/README.md)** (`gallery/index.html`) contains **30 curated AY-3-8910 finalists** (`5★` and `4★` picks across 9 classic ZX Spectrum macrostructures, interleaved by key, meter, tempo, and arrangement) with MP3 renders, 50 Hz `YM6` register streams, three-channel MIDI files, and an offline/GitHub Pages 3-channel piano-roll player. Rebuild it anytime with `python tools/build_gallery.py`.
 
 The earlier [example collection](examples/README.md) contains **18 tracks rated exactly 4** from the original December 1 review. Its offline EN/RU listening page and full archive are available in [Releases](https://github.com/altsoph/AI4AY/releases/tag/examples-2026-12-01). To download and verify them into this checkout:
 

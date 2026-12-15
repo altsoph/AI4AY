@@ -2,7 +2,7 @@
 
 Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**
 
-English-first (`EN / RU`) project overview and interactive listening room featuring **25 curated 3-channel AY-3-8910 compositions**.
+English-first (`EN / RU`) project overview and interactive listening room featuring **30 curated 3-channel AY-3-8910 compositions**.
 
 - Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, clickable macrostructure sections, and seamless loop).
 - `media/*.mp3` — cycle-accurate AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).

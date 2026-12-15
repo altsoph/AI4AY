@@ -20,6 +20,15 @@ EXCLUDED_CAVEATS = {
     'r105-heritage-harmony-tapestry-lute-air-1',
 }
 
+# Cap Round 107 additions to 5 distinct non-duplicate themes covering 5 new macrostructures and 5 keys
+R107_SELECTED_FINALISTS = {
+    'r107-sky-bari-velvet-masquerade-1',   # C Major, 115, whittaker_baritone_bell_swap (-12st baritone + crystal bells)
+    'r107-sky-lay-frostfire-cavern-1',     # G Minor, 115, bubble_layer_passacaglia (1->2->3ch progressive build)
+    'r107-sky-arch-emerald-causeway-1',    # G Major, 120, dizzy_y_palindrome_arch (symmetrical arch journey)
+    'r107-sky-esc-clockwork-bazaar-1',     # A Minor, 120, solomon_chorus_escalator (0 -> +2 -> +4 st chorus ratchet)
+    'r107-sky-ovt-amber-bastion-1',        # E Minor, 115, seymour_overture_loop (one-shot overture + game loop)
+}
+
 MACRO_GENERIC_MAP = {
     'dizzy6_stepping_sequence': ('zx_stepping_sequence', 'Whole-tone stepping sequence (+2 → +4 st)', 'Ступенчатая секвенция (+2 → +4 пт)'),
     'dizzy8_paired_squares': ('zx_paired_squares', 'Paired ABAC squares (+5 st & +2 st shifts)', 'Парные квадраты ABAC (сдвиги +5 и +2 пт)'),
@@ -158,7 +167,7 @@ def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode):
     return f'{genre} in {key} at {bpm} BPM. {origin}, expanded via {form_phrase}. {tex}'
 
 
-def select_finalists(manifest, feedback, max_round=106):
+def select_finalists(manifest, feedback, max_round=107, data_dir=None):
     fb_tracks = feedback.get('tracks', {})
     picked = []
     for t in manifest.get('tracks', []):
@@ -168,13 +177,76 @@ def select_finalists(manifest, feedback, max_round=106):
             continue
         if tid in EXCLUDED_CAVEATS:
             continue
+        if int(rnd_str) == 107 and tid not in R107_SELECTED_FINALISTS:
+            continue
         rev = fb_tracks.get(tid, {})
         rating = int(rev.get('rating') or 0)
         decision = rev.get('decision', '')
         if rating >= 4 and decision in ('keep', ''):
             picked.append((rating, decision == 'keep', int(rnd_str), tid, t, rev))
     picked.sort(key=lambda x: (-x[0], -int(x[1]), -x[2], x[3]))
+    if data_dir is not None and len(picked) > 2:
+        picked = interleave_for_variety(picked, data_dir)
     return picked
+
+
+def interleave_for_variety(picked, data_dir):
+    """Deterministically interleave finalists for maximal track-to-track contrast in theme, meter, tempo, key, source, and form."""
+    enriched = []
+    for item in picked:
+        rating, is_keep, rnd, tid, t, rev = item
+        gen = find_generated_record(data_dir, t)
+        st = gen.get('style', {})
+        key = st.get('key', t.get('key', 'C Major'))
+        mode = 'minor' if 'minor' in key.lower() else 'major'
+        meter_arr = st.get('meter') or t.get('meter') or [4, 4]
+        meter = f'{meter_arr[0]}/{meter_arr[1]}' if isinstance(meter_arr, list) else str(meter_arr)
+        bpm = float(st.get('exactBpm') or st.get('bpm') or t.get('bpm') or 115)
+        form = st.get('form') or 'default'
+        slug = extract_theme_slug(tid)
+        src = t.get('source', '')
+        enriched.append(dict(item=item, rating=rating, rnd=rnd, tid=tid, slug=slug, key=key, mode=mode, meter=meter, bpm=bpm, form=form, src=src))
+
+    # Start with a distinctive 5-star track that has progressive 1->2->3 channel staging
+    remaining = list(enriched)
+    remaining.sort(key=lambda e: (-e['rating'], 0 if e['form'] == 'bubble_layer_passacaglia' else 1, e['tid']))
+    ordered = [remaining.pop(0)]
+
+    while remaining:
+        def score_candidate(cand):
+            # Mild preference for 5-star picks early/mid list while prioritizing strong contrast against recent neighbors
+            s = cand['rating'] * 1.6
+            # Encourage non-4/4 meters and brisk tempos to distribute evenly throughout the playlist
+            if cand['meter'] != '4/4':
+                s += 2.2
+            if cand['bpm'] >= 135 or cand['bpm'] <= 108:
+                s += 1.2
+            for dist, prev in enumerate(reversed(ordered[-8:]), start=1):
+                if cand['slug'] == prev['slug']:
+                    s -= 40.0 / dist
+                if dist <= 3:
+                    w = {1: 1.0, 2: 0.45, 3: 0.2}[dist]
+                    if cand['key'] == prev['key']:
+                        s -= 9.0 * w
+                    if cand['mode'] == prev['mode']:
+                        s -= 3.5 * w
+                    if cand['form'] == prev['form']:
+                        s -= 7.5 * w
+                    if cand['src'] == prev['src']:
+                        s -= 4.2 * w
+                    if cand['rnd'] == prev['rnd']:
+                        s -= 3.2 * w
+                    if abs(cand['bpm'] - prev['bpm']) < 3.0 and cand['meter'] == prev['meter']:
+                        s -= 4.0 * w
+                    if cand['meter'] != prev['meter'] and dist == 1:
+                        s += 2.5
+            return (round(s, 4), cand['rating'], cand['tid'])
+
+        best = max(remaining, key=score_candidate)
+        remaining.remove(best)
+        ordered.append(best)
+
+    return [e['item'] for e in ordered]
 
 
 HTML_TEMPLATE = """<!doctype html>
@@ -1074,7 +1146,7 @@ def main():
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--dest', type=Path, default=ROOT / 'gallery')
     parser.add_argument('--bitrate', default='96k')
-    parser.add_argument('--max-round', type=int, default=106, help='Highest round to include (prevents leaking an active review batch)')
+    parser.add_argument('--max-round', type=int, default=107, help='Highest round to include (prevents leaking an active review batch)')
     parser.add_argument('--reencode', action='store_true', help='Force re-encoding MP3 files and refreshing ID3 metadata')
     args = parser.parse_args()
 
@@ -1082,7 +1154,7 @@ def main():
     library = Library(args.data)
     manifest = library.manifest()
     feedback = library.feedback()
-    picked = select_finalists(manifest, feedback, max_round=args.max_round)
+    picked = select_finalists(manifest, feedback, max_round=args.max_round, data_dir=args.data)
     if not picked:
         raise SystemExit('No selected finalists found.')
 
@@ -1102,18 +1174,22 @@ def main():
         shutil.copy2(brand_dir / '32.png', dest / 'icon-32.png')
         shutil.copy2(brand_dir / '256.png', dest / 'logo-256.png')
 
-    # Count occurrences of each theme slug so multi-version finalists get clean Roman numerals (I / II / III)
-    slug_totals = collections.Counter(extract_theme_slug(tid) for _, _, _, tid, _, _ in picked)
-    slug_seen = collections.Counter()
+    # Assign chronological Roman numerals (I / II / III) to multi-version themes regardless of playlist interleaving
+    slug_members = collections.defaultdict(list)
+    for _, _, rnd, tid, _, _ in picked:
+        slug_members[extract_theme_slug(tid)].append((rnd, tid))
+    for slug in slug_members:
+        slug_members[slug].sort()
+    roman_numerals = {1: 'I', 2: 'II', 3: 'III', 4: 'IV'}
 
     gallery_tracks = []
     for rating, _, rnd, tid, track, rev in picked:
         gen = find_generated_record(args.data, track)
         style = gen.get('style', {})
         slug = extract_theme_slug(tid)
-        slug_seen[slug] += 1
-        roman_map = {1: 'II', 2: 'I', 3: 'III'} if slug_totals[slug] == 2 else {1: 'III', 2: 'II', 3: 'I'}
-        ver_suffix = f' ({roman_map.get(slug_seen[slug], slug_seen[slug])})' if slug_totals[slug] > 1 else ''
+        members = slug_members[slug]
+        ver_idx = members.index((rnd, tid)) + 1
+        ver_suffix = f' ({roman_numerals.get(ver_idx, ver_idx)})' if len(members) > 1 else ''
 
         base_en = ENGLISH_TITLES.get(slug) or slug.replace('-', ' ').title()
         title_en = base_en + ver_suffix
