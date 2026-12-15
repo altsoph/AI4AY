@@ -1049,6 +1049,128 @@ def apply_chamber_intro_drop(arr, drm, style):
     return sorted(kept, key=lambda x: (x['start'], x['channel'])), sorted(drums, key=lambda x: x['start'])
 
 
+def apply_baritone_bells_swap(arr, drm, chords, style, sec_len):
+    """
+    Wild West Seymour / Zombi #2 register-swap episode: melody drops -12st into punchy baritone pluck (52..66),
+    while Channel B dances ABOVE it in crystal bells (72..83) with >= 9st separation over deep bass (36..46).
+    """
+    notes_out = []
+    # 1. Baritone melody in ChA (52..66) + deep bass preserved in ChC
+    baritone_lead = []
+    for n in copy.deepcopy(arr):
+        if n['channel'] == 2:
+            n['velocity'] = min(n.get('velocity', 78), 74)
+            notes_out.append(n)
+        elif n['channel'] == 0:
+            p = n['pitch'] - 12
+            while p < 52:
+                p += 12
+            while p > 66:
+                p -= 12
+            n['pitch'] = p
+            if n.get('inst') == 'lead_echo':
+                n['velocity'] = 36
+            else:
+                n['inst'] = 'lead_pluck'
+                n['velocity'] = 88
+                n.pop('ornament', None)
+            notes_out.append(n)
+            baritone_lead.append(n)
+
+    # 2. High crystal bell counterpoint in ChB (72..83), always well above baritone lead
+    for ci, ch in enumerate(chords):
+        s0, dur = ch['start'], ch['duration']
+        s1 = s0 + dur
+        tri = ch['triad']
+        high_root = 72 + ch['root_pc']
+        if high_root > 79:
+            high_root -= 12
+        tones = sorted([
+            p - 12 if p > 83 else (p + 12 if p < 71 else p)
+            for p in (high_root, high_root + tri[1], high_root + tri[2], high_root + 12)
+        ])
+        order = [2, 1, 3, 0, 2, 3, 1, 2]
+        t = s0
+        k = 0
+        step = 0.5
+        while t < s1 - 1e-5:
+            d = min(step, s1 - t)
+            p = tones[order[(k + ci) % len(order)] % len(tones)]
+            bari_p = active_pitch_at(baritone_lead, t)
+            if bari_p is not None and (p - bari_p) % 12 in (1, 11):
+                p = tones[0]
+            if bari_p is not None and p < bari_p + 7:
+                p = min(84, p + 12)
+            inst_b = 'arp_harpsichord' if k % 2 == 0 else 'lead_flute'
+            notes_out.append(dict(channel=1, pitch=p, start=t, duration=d, velocity=68 if k % 2 == 0 else 62, inst=inst_b))
+            t += d
+            k += 1
+
+    # Lighter percussion during baritone-bells episode so crystal bells shimmer clearly
+    light_drums = [copy.deepcopy(d) for d in drm if d['kind'] != 'chip_kick' or abs(d['start'] % 4.0) < 1e-4]
+    return sorted(notes_out, key=lambda x: (x['start'], x['channel'])), light_drums
+
+
+def apply_layer_stage(arr, drm, layer_mode, style, sec_len):
+    """Progressive tracker channel layering (Bubble Dizzy MOD / Wild West Seymour Overture)."""
+    bar = style['meter'][0] * 4.0 / style['meter'][1]
+    root = style['root']
+    minor = is_minor_style(style)
+    notes = copy.deepcopy(arr)
+    drums = copy.deepcopy(drm)
+
+    if layer_mode == 'solo_to_duet':
+        # Bars 0..3: pure solo ChA + 1-ch tracker echo! Bars 4..7: ChB contrapuntal lute joins (still no bass/drums)
+        half = 4 * bar
+        kept = []
+        for n in notes:
+            if n['channel'] == 2:
+                continue
+            if n['channel'] == 1 and n['start'] < half - 1e-5:
+                continue
+            if n['channel'] == 1:
+                n['velocity'] = min(n.get('velocity', 72), 68)
+            kept.append(n)
+        return kept, []
+
+    if layer_mode == 'bass_no_drums':
+        # Full 3-voice groove (ChA + ChB + ChC syncopated bass), holding drums back until the big drop + 2-beat pickup fill!
+        fill_drums = [
+            dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
+            dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
+        ]
+        return notes, fill_drums
+
+    if layer_mode == 'overture_fanfare':
+        # Non-repeating Overture: bars 0..3 delicate chamber duet -> bars 4..7 rising bass + snare fanfare into loopAnchor!
+        half = 4 * bar
+        kept = [n for n in notes if n['channel'] == 0 or (n['channel'] == 1 and n['start'] >= 0)]
+        for n in kept:
+            if n['channel'] == 1 and n['start'] < half:
+                n['velocity'] = min(n.get('velocity', 68), 58)
+        # Rising 4-bar dominant fanfare bass in bars 4..7
+        dom_low = 36 + ((root + 7) % 12) - (12 if 36 + ((root + 7) % 12) > 46 else 0)
+        home_low = 36 + (root % 12) - (12 if 36 + (root % 12) > 46 else 0)
+        t = half
+        k = 0
+        while t < sec_len - 1e-5:
+            d = min(1.0 if t < sec_len - bar else 0.5, sec_len - t)
+            prog = (t - half) / max(1.0, sec_len - half)
+            bp = (home_low if t < sec_len - 2 * bar else dom_low) + (12 if k % 2 == 1 and t >= sec_len - bar else 0)
+            kept.append(dict(channel=2, pitch=bp, start=t, duration=d, velocity=int(round(64 + 24 * prog)), inst='bass_bouncy'))
+            t += d
+            k += 1
+        fanfare_drums = [
+            dict(start=sec_len - 2.0, kind='chip_kick', channel=2),
+            dict(start=sec_len - 1.5, kind='chip_tom', channel=1),
+            dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
+            dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
+        ]
+        return sorted(kept, key=lambda x: (x['start'], x['channel'])), fanfare_drums
+
+    return notes, drums
+
+
 def apply_chipfx_block(arr, drm, melody, chords, style, sec_len, blk):
     """
     Isolated Factor 4 (ChipFX): Single-channel tracker delay echo in ChA, 50Hz portamento slides &
@@ -1056,7 +1178,7 @@ def apply_chipfx_block(arr, drm, melody, chords, style, sec_len, blk):
     """
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     is_closing = bool(blk.get('closing'))
-    is_climax = blk['label'] in ("AA'(var)", "A(+2)→A'(+4)", "AA'(+2st)")
+    is_climax = bool(blk.get('climax')) or (blk['label'] in ("AA'(var)", "A(+2)→A'(+4)", "AA'(+2st)"))
 
     lead_in = sorted([copy.deepcopy(n) for n in arr if n['channel'] == 0], key=lambda x: x['start'])
     ch1_in = [copy.deepcopy(n) for n in arr if n['channel'] == 1]
@@ -1202,6 +1324,67 @@ MACROSTRUCTURES = {
         dict(src='A', shift=2, modal=None, dec='octave_lift', inst='lead_bright', tex='whittaker_thirds_duet', drums='gentle_tabor', label="AA'(+2st)"),
         dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='lute_wave', drums='none', closing=True, label="AA'(home)↺"),
     ],
+    # --- 6 NEW MACROSTRUCTURES DISCOVERED FROM 95 GAMES IN GAMES_LIB ---
+    # 5. Wild West Seymour / Dizzy Y Non-Repeating Overture + Dedicated Loop Point (loopBeat = 8 bars):
+    'seymour_overture_loop': [
+        dict(src='C', shift=0, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', layer='overture_fanfare', label="Overture(1×)"),
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_flute', tex='lute_wave', drums='gentle_tabor', loopAnchor=True, label="▶AA'(loop)"),
+        dict(src='B', shift=0, modal=None, dec='plain', inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', label="BB'"),
+        dict(src='A', shift=0, modal=None, dec='octave_lift', inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="AA'(var)"),
+        dict(src='C', shift=5, modal=None, dec='mordents', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(+5st)"),
+        dict(src='A_SEQ', shifts=(2, 4), inst='lead_bright', tex='whittaker_thirds_duet', drums='gentle_tabor', climax=True, label="A(+2)→A'(+4)"),
+        dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='counterpoint_dialogue', drums='gentle_tabor', closing=True, label="AA'(home)↺"),
+    ],
+    # 6. Dizzy Y: City (Speed Code/DAF) Symmetrical Palindrome Journey (A -> B -> C -> C(+5) -> B(+2 climax) -> A(modal) -> A↺):
+    'dizzy_y_palindrome_arch': [
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_flute', tex='lute_wave', drums='none', label="AA'"),
+        dict(src='B', shift=0, modal=None, dec='plain', inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', label="BB'"),
+        dict(src='C', shift=0, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(lute)"),
+        dict(src='C', shift=5, modal=None, dec='mordents', inst='lead_flute', tex='whittaker_thirds_duet', drums='gentle_tabor', label="CC'(+5st)"),
+        dict(src='B', shift=2, modal=None, dec='octave_lift', inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="BB'(+2,climax)"),
+        dict(src='A', shift=0, modal='flip', dec='mordents', inst='lead_flute', tex='lute_wave', drums='none', label="AA'(modal)"),
+        dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='counterpoint_dialogue', drums='gentle_tabor', closing=True, label="AA'(home)↺"),
+    ],
+    # 7. Rob Hubbard (Spellbound) / Melvyn Wright (Druid) Two-Chapter Verse-Chorus Suite ([A+B] couplets + Chapter II):
+    'hubbard_adventure_suite': [
+        dict(src='AB_COUPLET', shifts=(0, 0), inst='lead_flute', tex='lute_wave', drums='gentle_tabor', label="AB(intro→drop)"),
+        dict(src='AB_COUPLET', shifts=(0, 0), inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', climax=True, label="AB(chorus)"),
+        dict(src='C', shift=5, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(ch.II)"),
+        dict(src='C_SEQ', shifts=(0, 2), inst='lead_flute', tex='whittaker_thirds_duet', drums='gentle_tabor', label="C(0)→C'(+2)"),
+        dict(src='B', shift=4, modal=None, dec='octave_lift', inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="BB'(+4,anthem)"),
+        dict(src='A', shift=0, modal='flip', dec='mordents', inst='lead_flute', tex='lute_wave', drums='none', label="AA'(modal)"),
+        dict(src='AB_COUPLET', shifts=(0, 0), inst='lead_flute', tex='counterpoint_dialogue', drums='gentle_tabor', closing=True, label="AB(home)↺"),
+    ],
+    # 8. Solomon's Key #4 (Whittaker) / Dizzy 3000 (Titus Andrew) Escalating Chorus Ratchet (B climbs 0 -> +2 -> +4st as main anthem!):
+    'solomon_chorus_escalator': [
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_flute', tex='lute_wave', drums='none', label="AA'(verse)"),
+        dict(src='B', shift=0, modal=None, dec='plain', inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', label="BB'(chorus)"),
+        dict(src='A', shift=2, modal=None, dec='mordents', inst='lead_flute', tex='whittaker_thirds_duet', drums='gentle_tabor', label="AA'(+2st)"),
+        dict(src='B', shift=2, modal=None, dec='octave_lift', inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="BB'(+2,climax)"),
+        dict(src='C', shift=0, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(breather)"),
+        dict(src='B_SEQ', shifts=(2, 4), inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="B(+2)→B'(+4)"),
+        dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='counterpoint_dialogue', drums='gentle_tabor', closing=True, label="AA'(home)↺"),
+    ],
+    # 9. Bubble Dizzy MOD / Fairy Fantasy IT Progressive Layer Passacaglia (1 voice -> 2 voices -> 3 voices -> full ZX drop!):
+    'bubble_layer_passacaglia': [
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_flute', tex='counterpoint_dialogue', drums='none', layer='solo_to_duet', label="AA'(1→2ch)"),
+        dict(src='B', shift=0, modal=None, dec='plain', inst='lead_bright', tex='lute_wave', drums='none', layer='bass_no_drums', label="BB'(+bass)"),
+        dict(src='A', shift=0, modal=None, dec='octave_lift', inst='lead_bright', tex='lute_wave', drums='gentle_tabor', climax=True, label="AA'(full drop)"),
+        dict(src='C', shift=5, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(+5st)"),
+        dict(src='A_SEQ', shifts=(2, 4), inst='lead_bright', tex='whittaker_thirds_duet', drums='gentle_tabor', climax=True, label="A(+2)→A'(+4)"),
+        dict(src='B', shift=0, modal='flip', dec='mordents', inst='lead_flute', tex='counterpoint_dialogue', drums='gentle_tabor', label="BB'(modal)"),
+        dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='lute_wave', drums='gentle_tabor', closing=True, label="AA'(home)↺"),
+    ],
+    # 10. Wild West Seymour Act 1 / Zombi #2 Baritone-Lead (-12st) & High Crystal Bells Episode:
+    'whittaker_baritone_bell_swap': [
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_flute', tex='lute_wave', drums='none', label="AA'"),
+        dict(src='B', shift=0, modal=None, dec='plain', inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', label="BB'"),
+        dict(src='A', shift=0, modal=None, dec='plain', inst='lead_pluck', tex='lute_wave', drums='gentle_tabor', registerSwap='baritone_bells', label="AA'(bari+bells)"),
+        dict(src='C', shift=5, modal=None, dec='plain', inst='lead_pluck', tex='flute_pedal_sparkle', drums='none', label="CC'(+5st)"),
+        dict(src='A_SEQ', shifts=(2, 4), inst='lead_bright', tex='whittaker_thirds_duet', drums='gentle_tabor', climax=True, label="A(+2)→A'(+4)"),
+        dict(src='B', shift=2, modal=None, dec='octave_lift', inst='lead_bright', tex='counterpoint_dialogue', drums='gentle_tabor', climax=True, label="BB'(+2st)"),
+        dict(src='A', shift=0, modal=None, dec='mordents', inst='lead_flute', tex='lute_wave', drums='gentle_tabor', closing=True, label="AA'(home)↺"),
+    ],
 }
 
 LEGACY_FORM_MAP = {
@@ -1271,6 +1454,8 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
         bass_style = 'walking_warm'
     allow_drums = (work_style.get('drums', 'gentle_tabor') != 'none') or (feature_mode in ('drama', 'chipfx', 'synergy'))
     first_pitch = period_a[0]['pitch'] if period_a else work_style['root']
+    has_loop_anchor = any(b.get('loopAnchor') for b in blocks)
+    loop_beat = 0.0
 
     all_notes = []
     all_drums = []
@@ -1279,23 +1464,43 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
 
     for blk_idx, blk in enumerate(blocks):
         sec_len = 8 * bar
+        if blk.get('loopAnchor'):
+            loop_beat = cursor
         nxt_blk = blocks[(blk_idx + 1) % len(blocks)]
-        nxt_shift = nxt_blk['shifts'][0] if nxt_blk['src'] == 'A_SEQ' else nxt_blk.get('shift', 0)
+        nxt_shift = nxt_blk['shifts'][0] if 'shifts' in nxt_blk else nxt_blk.get('shift', 0)
         next_root_pc = (work_style['root'] + nxt_shift) % 12
 
-        if blk['src'] == 'A_SEQ':
-            # Whittaker stepping sequence: first 4 bars of A at +2st, second 4 bars (A') at +4st!
+        if blk['src'] in ('A_SEQ', 'B_SEQ', 'C_SEQ', 'AB_COUPLET'):
             s1, s2 = blk['shifts']
             half_len = 4 * bar
-            a_half1 = [copy.deepcopy(n) for n in period_a if n['start'] < half_len]
-            c_half1 = [copy.deepcopy(c) for c in chords_a if c['start'] < half_len]
-            a_half2 = [dict(copy.deepcopy(n), start=n['start'] - half_len) for n in period_a if n['start'] >= half_len]
-            c_half2 = [dict(copy.deepcopy(c), start=c['start'] - half_len) for c in chords_a if c['start'] >= half_len]
+            if blk['src'] == 'AB_COUPLET':
+                src1_m, src1_c = period_a, chords_a
+                src2_m, src2_c = period_b, chords_b
+            elif blk['src'] == 'B_SEQ':
+                src1_m, src1_c = src2_m, src2_c = (period_b, chords_b)
+            elif blk['src'] == 'C_SEQ':
+                src1_m, src1_c = src2_m, src2_c = (period_c, chords_c)
+            else:
+                src1_m, src1_c = src2_m, src2_c = (period_a, chords_a)
+
+            a_half1 = [copy.deepcopy(n) for n in src1_m if n['start'] < half_len]
+            c_half1 = [copy.deepcopy(c) for c in src1_c if c['start'] < half_len]
+            a_half2 = [dict(copy.deepcopy(n), start=n['start'] - half_len) for n in src2_m if n['start'] >= half_len]
+            c_half2 = [dict(copy.deepcopy(c), start=c['start'] - half_len) for c in src2_c if c['start'] >= half_len]
 
             m1, ch1 = transpose_section(a_half1, c_half1, s1, home_root=work_style['root'], pitch_range=pitch_range)
             m2, ch2 = transpose_section(a_half2, c_half2, s2, home_root=work_style['root'], pitch_range=pitch_range)
-            d_mode = 'gentle_tabor' if (allow_drums and blk.get('drums') == 'gentle_tabor') else 'none'
+            mel_blk = m1 + [dict(n, start=n['start'] + half_len) for n in m2]
+            ch_blk = ch1 + [dict(c, start=c['start'] + half_len) for c in ch2]
 
+            if blk.get('closing'):
+                mel_blk, ch_blk = prepare_loop_tail(mel_blk, ch_blk, first_pitch, work_style)
+                m1 = [copy.deepcopy(n) for n in mel_blk if n['start'] < half_len]
+                ch1 = [copy.deepcopy(c) for c in ch_blk if c['start'] < half_len]
+                m2 = [dict(copy.deepcopy(n), start=n['start'] - half_len) for n in mel_blk if n['start'] >= half_len]
+                ch2 = [dict(copy.deepcopy(c), start=c['start'] - half_len) for c in ch_blk if c['start'] >= half_len]
+
+            d_mode = 'gentle_tabor' if (allow_drums and blk.get('drums') == 'gentle_tabor') else 'none'
             arr1, drm1 = arrange_three_channels(
                 m1, ch1, work_style, half_len, texture=blk['tex'], bass_style=bass_style,
                 drum_style=d_mode, lead_inst=blk['inst'], cur_root=work_style['root'] + s1, cur_scale=work_style['scale'],
@@ -1308,14 +1513,16 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
             )
             arr_blk = arr1 + [dict(n, start=n['start'] + half_len) for n in arr2]
             drm_blk = drm1 + [dict(d, start=d['start'] + half_len) for d in drm2]
-            mel_blk = m1 + [dict(n, start=n['start'] + half_len) for n in m2]
-            ch_blk = ch1 + [dict(c, start=c['start'] + half_len) for c in ch2]
             if feature_mode == 'drama':
                 arr_blk, drm_blk = apply_drama_block(arr_blk, drm_blk, mel_blk, ch_blk, work_style, sec_len, blk, blk_idx, len(blocks), next_root_pc)
             elif feature_mode in ('chipfx', 'synergy'):
                 arr_blk, drm_blk = apply_chipfx_block(arr_blk, drm_blk, mel_blk, ch_blk, work_style, sec_len, blk)
-                if feature_mode == 'synergy' and blk_idx == 0:
+                if blk.get('layer'):
+                    arr_blk, drm_blk = apply_layer_stage(arr_blk, drm_blk, blk['layer'], work_style, sec_len)
+                elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
                     arr_blk, drm_blk = apply_chamber_intro_drop(arr_blk, drm_blk, work_style)
+            if blk.get('registerSwap') == 'baritone_bells':
+                arr_blk, drm_blk = apply_baritone_bells_swap(arr_blk, drm_blk, ch_blk, work_style, sec_len)
             for n in arr_blk:
                 n['start'] += cursor
                 all_notes.append(n)
@@ -1350,8 +1557,12 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                 arr, drm = apply_drama_block(arr, drm, mel_v, ch_t, work_style, sec_len, blk, blk_idx, len(blocks), next_root_pc)
             elif feature_mode in ('chipfx', 'synergy'):
                 arr, drm = apply_chipfx_block(arr, drm, mel_v, ch_t, work_style, sec_len, blk)
-                if feature_mode == 'synergy' and blk_idx == 0:
+                if blk.get('layer'):
+                    arr, drm = apply_layer_stage(arr, drm, blk['layer'], work_style, sec_len)
+                elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
                     arr, drm = apply_chamber_intro_drop(arr, drm, work_style)
+            if blk.get('registerSwap') == 'baritone_bells':
+                arr, drm = apply_baritone_bells_swap(arr, drm, ch_t, work_style, sec_len)
 
             for n in arr:
                 n['start'] += cursor
@@ -1365,14 +1576,14 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
 
     total_bars = int(round(cursor / bar))
     work_style['targetBars'] = total_bars
-    qc = composition_quality(all_notes, work_style, cursor, period_a_base, 0.0, period_for_rhyme=period_a)
+    qc = composition_quality(all_notes, work_style, cursor, period_a_base, loop_beat, period_for_rhyme=period_a)
     return dict(
         style=work_style,
         notes=all_notes,
         drums=all_drums,
         totalBeats=cursor,
         totalBars=total_bars,
-        loopBeat=0.0,
+        loopBeat=loop_beat,
         macrostructure=macro_name,
         formSummary=' → '.join(form_labels),
         qc=qc,
@@ -1411,7 +1622,8 @@ def composition_quality(all_notes, style, total_beats, period_a, loop_beat, peri
                 clash += 1
     dissonance = round(clash / max(1, overlap), 3)
 
-    seam_jump = abs(lead[-1]['pitch'] - lead[0]['pitch']) if len(lead) >= 2 else 0
+    loop_target_note = next((n for n in lead if n['start'] >= loop_beat - 1e-4), lead[0] if lead else None)
+    seam_jump = abs(lead[-1]['pitch'] - loop_target_note['pitch']) if (len(lead) >= 2 and loop_target_note) else 0
 
     reasons = []
     if not hook_eval['valid']:

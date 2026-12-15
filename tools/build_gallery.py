@@ -1,5 +1,6 @@
-"""Build the self-contained bilingual AI4AY project page and 3-channel AY-3-8910 finalists gallery in gallery/ (offline & GitHub Pages ready)."""
+"""Build the self-contained English-first AI4AY showcase and 3-channel AY-3-8910 finalists gallery in gallery/ (offline & GitHub Pages ready)."""
 import argparse
+import collections
 import hashlib
 import json
 import re
@@ -13,11 +14,57 @@ sys.path.insert(0, str(ROOT))
 from ai4ay.storage import Library, read_json
 
 EXCLUDED_CAVEATS = {
-    # Early Round 101 / ablation tracks where blind review comments noted specific caveats
     'r101-heritage-wonderful-caprice-1',
     'r101-heritage-yolkfolk-ballad-1',
     'r101-sky-clockwork-minuet-1',
     'r105-heritage-harmony-tapestry-lute-air-1',
+}
+
+MACRO_GENERIC_MAP = {
+    'dizzy6_stepping_sequence': ('zx_stepping_sequence', 'Whole-tone stepping sequence (+2 → +4 st)', 'Ступенчатая секвенция (+2 → +4 пт)'),
+    'dizzy8_paired_squares': ('zx_paired_squares', 'Paired ABAC squares (+5 st & +2 st shifts)', 'Парные квадраты ABAC (сдвиги +5 и +2 пт)'),
+    'dizzy4_magicland_rondo': ('zx_rondo_variation', 'Rondo with 3rds duet & modal shift', 'Рондо с терцовым дуэтом и сменой лада'),
+    'whittaker_rondo_mod2': ('zx_rondo_variation', 'Rondo with octave lift & +2 st modulation', 'Рондо с октавным раскрытием и модуляцией +2 пт'),
+    'seymour_ternary_ballad': ('zx_ternary_ballad', 'Ternary song arch with subdominant bridge', 'Трёхчастная балладная арка с субдоминантой'),
+    'wonderful_modal_arch': ('zx_modal_arch', 'Parallel major/minor arch with +5 st episode', 'Модальная арка с перекраской лада и квартовым сдвигом'),
+    'seymour_overture_loop': ('zx_overture_loop', 'Non-repeating overture + dedicated game loop', 'Однократная увертюра + основной игровой цикл'),
+    'dizzy_y_palindrome_arch': ('zx_palindrome_arch', 'Symmetrical arch journey (A → B → C → B → A)', 'Зеркальная арка-путешествие (A → B → C → B → A)'),
+    'hubbard_adventure_suite': ('zx_adventure_suite', 'Two-chapter verse-chorus suite ([A+B] + Ch. II)', 'Двухчастная сюита со сквозным куплетом-припевом'),
+    'solomon_chorus_escalator': ('zx_chorus_escalator', 'Escalating chorus ratchet (0 → +2 → +4 st)', 'Ступенчатый эскалатор припева (0 → +2 → +4 пт)'),
+    'bubble_layer_passacaglia': ('zx_layer_passacaglia', 'Progressive 1→2→3 channel passacaglia build', 'Трекерная пассакалия с послойной сборкой каналов'),
+    'whittaker_baritone_bell_swap': ('zx_baritone_bell_swap', 'Baritone -12 st episode under high crystal bells', 'Баритоновый переворот регистров под колокольчиками'),
+}
+
+ENGLISH_TITLES = {
+    'oak-hollow-pastoral': 'Oak Hollow Pastoral',
+    'copper-weathervane': 'Copper Weathervane',
+    'crimson-alchemist': 'Crimson Alchemist',
+    'moonlit-ramparts': 'Moonlit Ramparts',
+    'kingfisher-ballad': 'Kingfisher Shore',
+    'alchemist-clocktower': 'Stargazer Clocktower',
+    'smugglers-cove': "Smuggler's Cove at Dawn",
+    'witchwood-bridge': 'Enchanted Brook Bridge',
+    'gaslight-promenade': 'Gaslight Park Promenade',
+    'neon-catacombs': 'Sparks in the Catacombs',
+    'skyship-deck': 'Skyship Quarterdeck',
+    'bramble-chase': 'Bramble Trail Chase',
+    'windmill-capers': 'Windmill Sail Capers',
+    'cloud-castle-minuet': 'Cloud Turret Minuet',
+    'willow-brook-air': 'Willow Brook by the Mill',
+    'millpond-hornpipe': 'Old Millpond Ford',
+    'fantasy-courtyard': 'Sunlit Castle Courtyard',
+    'royal-courtyard': 'Royal Castle Courtyard',
+    'abbey-undercroft': 'Abbey Undercroft Passage',
+    'thimble-fair-jig': 'Thimble Valley Fair',
+    'applecart-jig': 'Market Applecart Jig',
+    'cobblestone-march': 'Cobblestone Promenade',
+    'tapestry-lute-air': 'Tapestry Hall Lute Air',
+    'amber-bastion': 'Amber Cliff Bastion',
+    'emerald-causeway': 'Emerald Bay Causeway',
+    'phantom-galleon': 'Phantom Cove Galleon',
+    'clockwork-bazaar': 'Clockmaker Bazaar',
+    'frostfire-cavern': 'Frostfire Cavern',
+    'velvet-masquerade': 'Velvet Palace Masquerade',
 }
 
 
@@ -63,13 +110,61 @@ def find_generated_record(data_dir, track):
     return {}
 
 
-def select_finalists(manifest, feedback):
+def extract_theme_slug(track_id):
+    s = re.sub(r'^r\d+-(?:sky|heritage)-', '', track_id)
+    s = re.sub(r'-\d+$', '', s)
+    s = re.sub(r'^(?:synergy|chipfx|groove|drama|harmony|ovt|arch|suite|esc|lay|bari)-', '', s)
+    return s
+
+
+def sanitize_ru_text(text):
+    """Strip internal prefixes and replace any specific franchise names with generic classic ZX Spectrum phrasing."""
+    s = re.sub(r'^\[[^\]]+\]\s*', '', text or '').strip()
+    replacements = [
+        (r'с ДНК\s+Magicland\s+Dizzy', 'в традициях сказочных игр ZX Spectrum'),
+        (r'с ДНК\s+Dizzy\s*\d*', 'по канонам британских приключенческих игр ZX Spectrum'),
+        (r'с ДНК\s+Seymour', 'в духе классических британских аркад ZX Spectrum'),
+        (r'по композиционной арке\s+Wonderful\s+Dizzy', 'по классической замковой арке ZX Spectrum'),
+        (r'в парных квадратах\s+Wonderful\s+Dizzy', 'в форме парных квадратов ABAC'),
+        (r'по схеме\s+Dizzy\s*\d*', 'со ступенчатой модуляцией'),
+        (r'по мотивам приёмов\s+Dizzy\s*\d*', 'в классической британской чиптюн-традиции'),
+        (r'по мотивам фактуры титульной темы\s+Magicland', 'в прозрачной клавесинно-флейтовой фактуре'),
+        (r'по рондо\s+Magicland', 'в форме классического рондо с вариациями'),
+        (r'Wonderful\s+Dizzy', 'классических приключений ZX Spectrum'),
+        (r'Magicland\s+Dizzy', 'британских сказочных игр 8-бит'),
+        (r'Magicland', 'классического рондо'),
+        (r'Prince of the Yolkfolk', 'британского 8-битного фолка'),
+        (r'Yolkfolk', 'старинного фолка'),
+        (r'Seymour(?:\s+Goes\s+to\s+Hollywood)?', 'британских 8-битных квестов'),
+        (r'Dizzy\s*\d*', 'ZX Spectrum'),
+    ]
+    for pat, rep in replacements:
+        s = re.sub(pat, rep, s, flags=re.I)
+    return s
+
+
+def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode):
+    genre = '6/8 British folk jig' if meter == '6/8' else ('3/4 courtly minuet' if meter == '3/4' else '4/4 British adventure tune')
+    origin = 'Transformed 1980s ZX Spectrum motivic seed answered by SkyTNT' if source_kind == 'zx-heritage' else 'Four-bar symbolic MIDI hook generated by SkyTNT'
+    if feat_mode == 'synergy':
+        tex = 'Arranged with chamber opening drop, hornpipe dotted groove, single-channel tracker delay echo, 50 Hz pitch slides, detuned dual-channel chorus on climax, and 3-frame ZX drums.'
+    elif feat_mode == 'chipfx':
+        tex = 'Features single-channel decaying delay echo inside Channel A rests, 50 Hz portamento glides, Vortex octave-blip attacks, detuned unison climax, and 3-frame ZX drums.'
+    elif feat_mode == 'groove':
+        tex = 'Driven by dotted hornpipe snaps (0.75 + 0.25), cross-barline syncopations, 16th-note pickups, and interlocked off-beat bass and lute accompaniment.'
+    else:
+        tex = 'Three-channel contrapuntal AY arrangement with rhymed 8-bar periods, Whittaker-style thirds duet, gentle walking bass, and seamless loop turnaround.'
+    form_phrase = (form_en[0].lower() + form_en[1:]) if form_en else 'looped macrostructure'
+    return f'{genre} in {key} at {bpm} BPM. {origin}, expanded via {form_phrase}. {tex}'
+
+
+def select_finalists(manifest, feedback, max_round=106):
     fb_tracks = feedback.get('tracks', {})
     picked = []
     for t in manifest.get('tracks', []):
         tid = t['id']
         rnd_str = str(t.get('round', ''))
-        if not rnd_str.isdigit() or int(rnd_str) < 101:
+        if not rnd_str.isdigit() or not (101 <= int(rnd_str) <= max_round):
             continue
         if tid in EXCLUDED_CAVEATS:
             continue
@@ -83,12 +178,16 @@ def select_finalists(manifest, feedback):
 
 
 HTML_TEMPLATE = """<!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>AI4AY · 3-Channel AY-3-8910 Chiptune Workstation &amp; Finalists Gallery</title>
-<meta name="description" content="Local neural + algorithmic music composition for the 3-channel AY-3-8910 / YM2149 chip: blind-tested finalists, live 3-channel piano roll, YM6 hardware register streams, and engineering notes.">
+<title>AI4AY · 3-Channel AY-3-8910 / YM2149 Chiptune Workstation &amp; Gallery</title>
+<meta name="description" content="Local neural + algorithmic music composition for the 3-channel AY-3-8910 / YM2149 chip: curated ZX Spectrum chiptune gallery, live 3-channel piano roll, YM6 hardware register streams, and architecture overview.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" type="image/png" sizes="32x32" href="icon-32.png">
+<link rel="apple-touch-icon" href="logo-256.png">
 <style>
 :root {
   color-scheme: dark;
@@ -102,19 +201,20 @@ HTML_TEMPLATE = """<!doctype html>
   --muted: #b0b4ba;
   --gold: #e4ba79;
   --mint: #97c8bb;
-  --rose: #c8acc7;
+  --copper: #d49a89;
   font: 14px/1.55 "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--text); }
 a { color: var(--gold); text-decoration: none; }
-a:hover { text-decoration: underline; text-underline-offset: 3px; }
+a:hover { text-decoration: underline; text-underline-offset: 4px; }
 button, select, input { font: inherit; color: inherit; }
 button, select {
   background: var(--surface);
   border: 1px solid var(--line-strong);
   border-radius: 4px;
-  padding: 6px 12px;
+  min-height: 32px;
+  padding: 4px 12px;
   cursor: pointer;
   transition: background-color 140ms cubic-bezier(0.22, 1, 0.36, 1), border-color 140ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -128,9 +228,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 
 .container { max-width: 1360px; margin: 0 auto; padding: 0 24px; }
 
-.masthead {
-  border-bottom: 1px solid var(--line);
-}
+.masthead { border-bottom: 1px solid var(--line); }
 .masthead-inner {
   min-height: 64px;
   padding-top: 12px;
@@ -140,6 +238,21 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   gap: 20px;
   flex-wrap: wrap;
 }
+.brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text);
+  text-decoration: none;
+}
+.brand-lockup:hover { text-decoration: none; }
+.brand-logo {
+  width: 32px;
+  height: 32px;
+  display: block;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
 .brand { font: 600 22px/1.2 "Consolas", ui-monospace, monospace; letter-spacing: -0.02em; color: var(--text); }
 .tagline { color: var(--muted); font-size: 13px; }
 .nav-links { margin-left: auto; display: flex; align-items: center; gap: 20px; font-size: 13px; flex-wrap: wrap; }
@@ -148,7 +261,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 .lang-wrap { display: flex; align-items: center; gap: 8px; }
 
 .hero {
-  padding: 28px 0 24px;
+  padding: 32px 0 24px;
   border-bottom: 1px solid var(--line);
   display: grid;
   grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
@@ -186,7 +299,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   display: block;
   font-size: 12px;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .gallery-grid {
@@ -208,7 +321,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   flex-wrap: wrap;
 }
 .filter-bar { display: flex; flex-wrap: wrap; gap: 8px; }
-.filter-bar button { font-size: 12px; padding: 4px 10px; }
+.filter-bar button { font-size: 12px; min-height: 28px; padding: 4px 12px; }
 .filter-bar button[aria-pressed="true"] {
   color: var(--gold);
   border-color: var(--gold);
@@ -226,7 +339,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 .track-row {
   width: 100%;
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
   gap: 12px;
   align-items: baseline;
   text-align: left;
@@ -244,7 +357,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 .row-idx { font: 12px "Consolas", ui-monospace, monospace; color: var(--muted); font-variant-numeric: tabular-nums; }
 .track-row[aria-current="true"] .row-idx { color: var(--gold); }
 .row-title { font-size: 14px; font-weight: 500; color: var(--text); display: block; }
-.row-sub { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; }
+.row-sub { font-size: 12px; color: var(--muted); display: block; margin-top: 4px; }
 .row-meta {
   font: 12px "Consolas", ui-monospace, monospace;
   color: var(--ink-2);
@@ -264,7 +377,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 }
 .stage-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .stage-kicker { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.stage h2 { margin: 6px 0 8px; font-size: 20px; font-weight: 600; line-height: 1.3; }
+.stage h2 { margin: 4px 0 8px; font-size: 20px; font-weight: 600; line-height: 1.3; }
 .stage-brief { margin: 0 0 12px; font-size: 13px; color: var(--ink-2); line-height: 1.55; }
 .spec-line {
   display: flex;
@@ -292,7 +405,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 #roll { width: 100%; height: 100%; display: block; }
 .playhead {
   position: absolute;
-  top: 22px;
+  top: 24px;
   bottom: 0;
   width: 1px;
   background: var(--text);
@@ -306,7 +419,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   margin: 8px 0 12px;
   color: var(--muted);
 }
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 8px; vertical-align: middle; }
 
 .form-strip {
   display: flex;
@@ -316,6 +429,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
 }
 .sec-btn {
   font: 12px "Consolas", ui-monospace, monospace;
+  min-height: 28px;
   padding: 4px 8px;
   background: #1b1d20;
   border-color: var(--line);
@@ -336,7 +450,7 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   min-width: 108px;
 }
 .primary:hover { background: #f3f1ec; border-color: #f3f1ec; }
-.loop-toggle { margin-left: auto; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
+.loop-toggle { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--ink-2); cursor: pointer; }
 
 .seek-row {
   display: flex;
@@ -358,7 +472,6 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   font-size: 12px;
 }
 
-/* Editorial documentation sections (no nested cards, clean hairlines & 2-col layout) */
 .docs-section {
   padding: 40px 0;
   border-bottom: 1px solid var(--line);
@@ -393,42 +506,14 @@ code, pre { font-family: "Consolas", ui-monospace, SFMono-Regular, monospace; }
   font-size: 13px;
   line-height: 1.65;
 }
-.doc-block li { margin-bottom: 6px; }
+.doc-block li { margin-bottom: 8px; }
 .doc-block code {
   background: #232529;
-  padding: 1px 5px;
-  border-radius: 3px;
+  padding: 0 4px;
+  border-radius: 4px;
   font-size: 12px;
   color: var(--text);
 }
-
-.data-table-wrap { overflow-x: auto; margin-top: 16px; }
-.data-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-.data-table th, .data-table td {
-  text-align: left;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--line);
-  vertical-align: top;
-}
-.data-table th {
-  color: var(--muted);
-  font-weight: 500;
-  font-size: 12px;
-}
-.data-table td.num, .data-table th.num {
-  text-align: right;
-  font-family: "Consolas", ui-monospace, monospace;
-}
-.data-table tr.highlight-row td {
-  color: var(--text);
-  background: #22211d;
-}
-.data-table tr.highlight-row td.num { color: var(--gold); font-weight: 600; }
 
 .code-block {
   background: #141517;
@@ -468,18 +553,20 @@ footer {
 <body>
 <header class="masthead">
   <div class="container masthead-inner">
-    <span class="brand">AI4AY</span>
-    <span class="tagline" data-en="Neural + algorithmic 3-channel AY-3-8910 / YM2149 workstation" data-ru="Нейросетевая и алгоритмическая мастерская музыки для 3-канального чипа AY-3-8910 / YM2149">Нейросетевая и алгоритмическая мастерская музыки для 3-канального чипа AY-3-8910 / YM2149</span>
+    <a href="#" class="brand-lockup">
+      <img src="favicon.svg" width="32" height="32" alt="" class="brand-logo">
+      <span class="brand">AI4AY</span>
+    </a>
+    <span class="tagline" data-en="Neural + algorithmic 3-channel AY-3-8910 / YM2149 workstation" data-ru="Нейросетевая и алгоритмическая мастерская музыки для 3-канального чипа AY-3-8910 / YM2149">Neural + algorithmic 3-channel AY-3-8910 / YM2149 workstation</span>
     <nav class="nav-links" aria-label="Primary">
-      <a href="#gallery" data-en="Finalists gallery" data-ru="Галерея финалистов">Галерея финалистов</a>
-      <a href="#architecture" data-en="How it works" data-ru="Как это устроено">Как это устроено</a>
-      <a href="#experiments" data-en="Blind A/B results" data-ru="Слепые тесты">Слепые тесты</a>
-      <a href="#run-locally" data-en="Run locally" data-ru="Локальный запуск">Локальный запуск</a>
+      <a href="#gallery" data-en="Gallery" data-ru="Галерея">Gallery</a>
+      <a href="#architecture" data-en="How it works" data-ru="Как это устроено">How it works</a>
+      <a href="#run-locally" data-en="Run locally" data-ru="Локальный запуск">Run locally</a>
       <a href="https://github.com/altsoph/AI4AY" target="_blank" rel="noopener">GitHub</a>
       <span class="lang-wrap">
         <select id="lang" aria-label="Language">
+          <option value="en" selected>EN</option>
           <option value="ru">RU</option>
-          <option value="en">EN</option>
         </select>
       </span>
     </nav>
@@ -489,27 +576,27 @@ footer {
 <div class="container">
   <section class="hero" aria-label="Overview">
     <div>
-      <h1 data-en="Authentic 3-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures"
-          data-ru="Полноценная 3-канальная музыка для ZX Spectrum (AY-3-8910) из коротких нейросетевых хуков и механических игровых макроструктур">Полноценная 3-канальная музыка для ZX Spectrum (AY-3-8910) из коротких нейросетевых хуков и механических игровых макроструктур</h1>
-      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU (SkyTNT &amp; transformed Dizzy-era motivic DNA), filters them for rhythmic profile and voice-leading, and expands them into 80–125 second seamlessly looped 3-channel compositions compiled to 50 Hz YM6 hardware register streams and rendered via cycle-accurate Ayumi emulation."
-         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки (SkyTNT и трансформированная мотивная ДНК классических британских квестов серии Dizzy), отбирает лучшие по ритму и голосоведению, а затем механически разворачивает их в зацикленные 80–125-секундные трёхканальные пьесы с потоком регистров YM6 (50 Гц) и точным рендером чипа через эмулятор Ayumi.">AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки (SkyTNT и трансформированная мотивная ДНК классических британских квестов серии Dizzy), отбирает лучшие по ритму и голосоведению, а затем механически разворачивает их в зацикленные 80–125-секундные трёхканальные пьесы с потоком регистров YM6 (50 Гц) и точным рендером чипа через эмулятор Ayumi.</p>
+      <h1 data-en="Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures"
+          data-ru="Трёхканальная музыка для ZX Spectrum (AY-3-8910) из коротких нейросетевых хуков и механических игровых макроструктур">Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures</h1>
+      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), filters them for rhythmic profile and voice-leading, and expands them into 80–125 second seamlessly looped 3-channel compositions compiled to 50 Hz YM6 hardware register streams and rendered via cycle-accurate Ayumi emulation."
+         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки (SkyTNT и трансформированные мотивные зерна по канонам классических игр ZX Spectrum 1980-х), отбирает лучшие по ритму и голосоведению, а затем механически разворачивает их в зацикленные 80–125-секундные трёхканальные пьесы с потоком регистров YM6 (50 Гц) и точным рендером чипа через эмулятор Ayumi.">AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), filters them for rhythmic profile and voice-leading, and expands them into 80–125 second seamlessly looped 3-channel compositions compiled to 50 Hz YM6 hardware register streams and rendered via cycle-accurate Ayumi emulation.</p>
     </div>
     <div class="metrics-strip">
       <div>
         <span class="metric-val" id="hero-count">__FINALIST_COUNT__</span>
-        <span class="metric-lbl" data-en="Blind-tested finalists (4★–5★)" data-ru="Финалистов слепого отбора (4★–5★)">Финалистов слепого отбора (4★–5★)</span>
+        <span class="metric-lbl" data-en="Curated finalists (MP3 · YM6 · MIDI)" data-ru="Отобранных финалистов (MP3 · YM6 · MIDI)">Curated finalists (MP3 · YM6 · MIDI)</span>
       </div>
       <div>
-        <span class="metric-val">4.38 / 5 ★</span>
-        <span class="metric-lbl" data-en="Blind average in Round 106 (50% 5★)" data-ru="Средний слепой балл Раунда 106 (50% — 5★)">Средний слепой балл Раунда 106 (50% — 5★)</span>
+        <span class="metric-val">80–125 sec</span>
+        <span class="metric-lbl" data-en="Full game-length looped macrostructures" data-ru="Полноразмерные игровые формы с бесшовной петлёй">Full game-length looped macrostructures</span>
       </div>
       <div>
         <span class="metric-val">1.7734 MHz · 50 Hz</span>
-        <span class="metric-lbl" data-en="ZX Spectrum 128K clock · YM6 registers" data-ru="Тактовая частота ZX Spectrum · регистры YM6">Тактовая частота ZX Spectrum · регистры YM6</span>
+        <span class="metric-lbl" data-en="ZX Spectrum 128K clock · YM6 registers" data-ru="Тактовая частота ZX Spectrum · регистры YM6">ZX Spectrum 128K clock · YM6 registers</span>
       </div>
       <div>
-        <span class="metric-val">3 PSG Voices</span>
-        <span class="metric-lbl" data-en="Zero samples · Pure square + noise synthesis" data-ru="Без сэмплов · Чистый синтез меандра и шума">Без сэмплов · Чистый синтез меандра и шума</span>
+        <span class="metric-val">3 PSG voices</span>
+        <span class="metric-lbl" data-en="Zero samples · Pure square + noise synthesis" data-ru="Без сэмплов · Чистый синтез меандра и шума">Zero samples · Pure square + noise synthesis</span>
       </div>
     </div>
   </section>
@@ -518,10 +605,10 @@ footer {
     <div>
       <div class="list-head">
         <div class="filter-bar" role="group" aria-label="Track filter">
-          <button type="button" data-filter="all" aria-pressed="true" data-en="All" data-ru="Все">Все</button>
-          <button type="button" data-filter="five" data-en="5★ top picks" data-ru="Только 5★">Только 5★</button>
+          <button type="button" data-filter="all" aria-pressed="true" data-en="All" data-ru="Все">All</button>
+          <button type="button" data-filter="five" data-en="5★ top picks" data-ru="Только 5★">5★ top picks</button>
           <button type="button" data-filter="skytnt">SkyTNT</button>
-          <button type="button" data-filter="dizzy-heritage">Dizzy DNA</button>
+          <button type="button" data-filter="zx-heritage" data-en="ZX Heritage" data-ru="Наследие ZX">ZX Heritage</button>
         </div>
         <span class="count-label" id="count-label"></span>
       </div>
@@ -538,25 +625,25 @@ footer {
 
       <div class="spec-line" id="stage-specs"></div>
 
-      <div class="roll-box" id="roll-box" title="Click to jump to position">
+      <div class="roll-box" id="roll-box" title="Click to jump to position" data-title-en="Click to jump to position" data-title-ru="Нажмите для перехода к позиции">
         <canvas id="roll"></canvas>
         <div class="playhead" id="playhead"></div>
       </div>
       <div class="legend">
-        <span><i class="dot" style="background:var(--gold)"></i><span data-en="Ch A · Lead + 1-ch echo" data-ru="Канал A · Мелодия + эхо">Канал A · Мелодия + эхо</span></span>
-        <span><i class="dot" style="background:var(--mint)"></i><span data-en="Ch B · Counterpoint / 3rds / detuned double" data-ru="Канал B · Контрапункт / дуэт / detuned-унисон">Канал B · Контрапункт / дуэт / detuned-унисон</span></span>
-        <span><i class="dot" style="background:var(--rose)"></i><span data-en="Ch C · Groove bass + 3-frame ZX drums" data-ru="Канал C · Синкопированный бас + ZX-ударные">Канал C · Синкопированный бас + ZX-ударные</span></span>
+        <span><i class="dot" style="background:var(--gold)"></i><span data-en="Ch A · Lead + 1-ch echo" data-ru="Канал A · Мелодия + эхо">Ch A · Lead + 1-ch echo</span></span>
+        <span><i class="dot" style="background:var(--mint)"></i><span data-en="Ch B · Counterpoint / 3rds / detuned double" data-ru="Канал B · Контрапункт / дуэт / detuned-унисон">Ch B · Counterpoint / 3rds / detuned double</span></span>
+        <span><i class="dot" style="background:var(--copper)"></i><span data-en="Ch C · Groove bass + 3-frame ZX drums" data-ru="Канал C · Синкопированный бас + ZX-ударные">Ch C · Groove bass + 3-frame ZX drums</span></span>
       </div>
 
       <div class="form-strip" id="form-strip" aria-label="Macrostructure sections"></div>
 
       <div class="transport">
-        <button type="button" id="prev-btn" data-en="Prev" data-ru="Пред.">Пред.</button>
-        <button type="button" id="play-btn" class="primary" data-en="Play" data-ru="Слушать">Слушать</button>
-        <button type="button" id="next-btn" data-en="Next" data-ru="След.">След.</button>
+        <button type="button" id="prev-btn" data-en="Prev" data-ru="Пред.">Prev</button>
+        <button type="button" id="play-btn" class="primary" data-en="Play" data-ru="Слушать">Play</button>
+        <button type="button" id="next-btn" data-en="Next" data-ru="След.">Next</button>
         <label class="loop-toggle">
           <input type="checkbox" id="loop-chk" checked>
-          <span data-en="Seamless loop" data-ru="Бесшовная петля">Бесшовная петля</span>
+          <span data-en="Seamless loop" data-ru="Бесшовная петля">Seamless loop</span>
         </label>
       </div>
 
@@ -573,148 +660,71 @@ footer {
   </section>
 
   <section id="architecture" class="docs-section">
-    <h2 data-en="How AI4AY works" data-ru="Как устроен AI4AY">Как устроен AI4AY</h2>
+    <h2 data-en="How AI4AY works" data-ru="Как устроен AI4AY">How AI4AY works</h2>
     <div class="docs-cols">
       <div class="doc-block">
-        <h3 data-en="1. Short 4-bar core → Mechanical macrostructure" data-ru="1. Короткое 4-тактовое ядро → Механическая макроструктура">1. Короткое 4-тактовое ядро → Механическая макроструктура</h3>
-        <p data-en="Analysis of 70+ classic ZX Spectrum YM6 soundtracks (David Whittaker, Lyndon Sharp, Sergey Kosov, Rob Hubbard) showed that memorable game music never relies on long, wandering improvisation. Instead, composers build tight 4-bar hooks (~7.5 s), immediately rhyme them into 8-bar periods, and develop the form mechanically."
-           data-ru="Анализ более 70 эталонных саундтреков ZX Spectrum в формате YM6 (David Whittaker, Lyndon Sharp, Сергей Косов, Rob Hubbard) показал, что цепляющая игровая музыка никогда не строится как длинная нейросетевая импровизация. В основе всегда лежит короткое 4-тактовое ядро (~7,5 с), немедленно срифмованное в 8-тактовый период и развитое механически.">Анализ более 70 эталонных саундтреков ZX Spectrum в формате YM6 (David Whittaker, Lyndon Sharp, Сергей Косов, Rob Hubbard) показал, что цепляющая игровая музыка никогда не строится как длинная нейросетевая импровизация. В основе всегда лежит короткое 4-тактовое ядро (~7,5 с), немедленно срифмованное в 8-тактовый период и развитое механически.</p>
+        <h3 data-en="1. Short 4-bar core → Mechanical macrostructure" data-ru="1. Короткое 4-тактовое ядро → Механическая макроструктура">1. Short 4-bar core → Mechanical macrostructure</h3>
+        <p data-en="Analysis of 70+ classic 1980s ZX Spectrum YM6 game soundtracks (David Whittaker, Rob Hubbard, Tim Follin, Lyndon Sharp) shows that memorable 8-bit game music never relies on long, wandering improvisation. Instead, composers craft tight 4-bar hooks (~7.5 s), immediately rhyme them into 8-bar periods, and develop the full piece mechanically."
+           data-ru="Анализ более 70 классических игровых саундтреков ZX Spectrum 1980-х в формате YM6 (David Whittaker, Rob Hubbard, Tim Follin, Lyndon Sharp) показывает, что запоминающаяся 8-битная музыка никогда не строится как длинная импровизация. В основе всегда лежит короткое 4-тактовое ядро (~7,5 с), немедленно срифмованное в 8-тактовый период и развитое механически.">Analysis of 70+ classic 1980s ZX Spectrum YM6 game soundtracks (David Whittaker, Rob Hubbard, Tim Follin, Lyndon Sharp) shows that memorable 8-bit game music never relies on long, wandering improvisation. Instead, composers craft tight 4-bar hooks (~7.5 s), immediately rhyme them into 8-bar periods, and develop the full piece mechanically.</p>
         <ul>
           <li data-en="SkyTNT generates a pool of 20+ short 4-bar continuations; the hook filter rejects gaps, pitch hammering, awkward leaps, and rhythmic monotony."
-              data-ru="Модель SkyTNT генерирует пул из 20+ коротких 4-тактовых кандидатов; фильтр отбрасывает провалы, топтание на одной ноте, рваные скачки и ритмическую монотонность.">Модель SkyTNT генерирует пул из 20+ коротких 4-тактовых кандидатов; фильтр отбрасывает провалы, топтание на одной ноте, рваные скачки и ритмическую монотонность.</li>
+              data-ru="Модель SkyTNT генерирует пул из 20+ коротких 4-тактовых кандидатов; фильтр отбрасывает провалы, топтание на одной ноте, рваные скачки и ритмическую монотонность.">SkyTNT generates a pool of 20+ short 4-bar continuations; the hook filter rejects gaps, pitch hammering, awkward leaps, and rhythmic monotony.</li>
           <li data-en="The 2-bar opening motif is mechanically rhymed into an 8-bar period AA': half-cadence on bar 4 (dominant V) answered by exact motif repetition and tonic closure on bar 8."
-              data-ru="Первые 2 такта хука механически собираются в рифмованный 8-тактовый период AA': половинный каданс на доминанте в 4-м такте и повтор хука с разрешением в тонику на 8-м.">Первые 2 такта хука механически собираются в рифмованный 8-тактовый период AA': половинный каданс на доминанте в 4-м такте и повтор хука с разрешением в тонику на 8-м.</li>
-          <li data-en="Full 56-bar forms unfold via whole-tone stepping sequences (+2 → +4 semitones), fourth modulations (+5 st), parallel major/minor shifts, contrasting B and C episodes, and a dominant pickup for a seamless loop."
-              data-ru="Полная форма (48–56 тактов) разворачивается через ступенчатые секвенции (+2 → +4 пт), сдвиги в субдоминанту (+5 пт), перекраску в одноимённый минор/мажор, контрастные эпизоды B и C и доминантовый затакт в бесшовную петлю.">Полная форма (48–56 тактов) разворачивается через ступенчатые секвенции (+2 → +4 пт), сдвиги в субдоминанту (+5 пт), перекраску в одноимённый минор/мажор, контрастные эпизоды B и C и доминантовый затакт в бесшовную петлю.</li>
+              data-ru="Первые 2 такта хука механически собираются в рифмованный 8-тактовый период AA': половинный каданс на доминанте в 4-м такте и повтор хука с разрешением в тонику на 8-м.">The 2-bar opening motif is mechanically rhymed into an 8-bar period AA': half-cadence on bar 4 (dominant V) answered by exact motif repetition and tonic closure on bar 8.</li>
+          <li data-en="Full 48–56 bar game forms unfold via whole-tone stepping sequences (+2 → +4 semitones), fourth modulations (+5 st), parallel major/minor shifts, contrasting B and C episodes, and a dominant pickup for a seamless loop."
+              data-ru="Полная форма (48–56 тактов) разворачивается через ступенчатые секвенции (+2 → +4 пт), сдвиги в субдоминанту (+5 пт), перекраску в одноимённый минор/мажор, контрастные эпизоды B и C и доминантовый затакт в бесшовную петлю.">Full 48–56 bar game forms unfold via whole-tone stepping sequences (+2 → +4 semitones), fourth modulations (+5 st), parallel major/minor shifts, contrasting B and C episodes, and a dominant pickup for a seamless loop.</li>
         </ul>
       </div>
 
       <div class="doc-block">
-        <h3 data-en="2. 50 Hz 3-channel tracker engine &amp; Synergy chip techniques" data-ru="2. Трёхканальный трекерный синтез 50 Гц и движок Synergy">2. Трёхканальный трекерный синтез 50 Гц и движок Synergy</h3>
-        <p data-en="AY-3-8910 has only three square-wave tone generators and one shared noise generator. Continuous 50 Hz chord arpeggios quickly cause ear fatigue, while hardware envelope bass (R13) easily overpowers the melody. AI4AY uses authentic Vortex Tracker techniques instead:"
-           data-ru="У чипа AY-3-8910 всего три генератора прямоугольного тона и один общий генератор шума. Сплошные 50-герцовые арпеджио быстро утомляют слух («долбёжка»), а аппаратная пила баса (регистр R13) забивает мелодию. Вместо них в движке Synergy работают живые приёмы демосцены и Vortex Tracker:">У чипа AY-3-8910 всего три генератора прямоугольного тона и один общий генератор шума. Сплошные 50-герцовые арпеджио быстро утомляют слух («долбёжка»), а аппаратная пила баса (регистр R13) забивает мелодию. Вместо них в движке Synergy работают живые приёмы демосцены и Vortex Tracker:</p>
+        <h3 data-en="2. 50 Hz 3-channel tracker engine &amp; Synergy chip techniques" data-ru="2. Трёхканальный трекерный синтез 50 Гц и движок Synergy">2. 50 Hz 3-channel tracker engine &amp; Synergy chip techniques</h3>
+        <p data-en="AY-3-8910 has only three square-wave tone generators and one shared noise generator. Continuous 50 Hz chord arpeggios quickly cause ear fatigue, while hardware envelope bass (R13) easily overpowers the melody. AI4AY uses authentic Vortex Tracker and ZX demoscene techniques instead:"
+           data-ru="У чипа AY-3-8910 всего три генератора прямоугольного тона и один общий генератор шума. Сплошные 50-герцовые арпеджио быстро утомляют слух, а аппаратная пила баса (регистр R13) забивает мелодию. Вместо них в движке Synergy работают живые приёмы демосцены и Vortex Tracker:">AY-3-8910 has only three square-wave tone generators and one shared noise generator. Continuous 50 Hz chord arpeggios quickly cause ear fatigue, while hardware envelope bass (R13) easily overpowers the melody. AI4AY uses authentic Vortex Tracker and ZX demoscene techniques instead:</p>
         <ul>
           <li data-en="Hornpipe groove &amp; barline syncopation: crisp dotted snaps (0.75 + 0.25 beat), cross-barline anticipations, 16th-note pickups, and interlocked off-beat accompaniment."
-              data-ru="Пунктирный грув и синкопы: упругий шаг хорнпайпа (0.75 + 0.25 доли), синкопированные опережения через тактовую черту, шестнадцатые затакты и сцепленный оффбит-аккомпанемент.">Пунктирный грув и синкопы: упругий шаг хорнпайпа (0.75 + 0.25 доли), синкопированные опережения через тактовую черту, шестнадцатые затакты и сцепленный оффбит-аккомпанемент.</li>
+              data-ru="Пунктирный грув и синкопы: упругий шаг хорнпайпа (0.75 + 0.25 доли), синкопированные опережения через тактовую черту, шестнадцатые затакты и сцепленный оффбит-аккомпанемент.">Hornpipe groove &amp; barline syncopation: crisp dotted snaps (0.75 + 0.25 beat), cross-barline anticipations, 16th-note pickups, and interlocked off-beat accompaniment.</li>
           <li data-en="Single-channel delay echo: decaying echo taps are woven directly into rests of Channel A, creating the illusion of a 4th delay channel without stealing polyphony."
-              data-ru="Одноканальное трекерное эхо: затухающие повторы вставляются прямо в паузы и хвосты ведущего канала A, создавая иллюзию четвёртого канала с дилеем.">Одноканальное трекерное эхо: затухающие повторы вставляются прямо в паузы и хвосты ведущего канала A, создавая иллюзию четвёртого канала с дилеем.</li>
+              data-ru="Одноканальное трекерное эхо: затухающие повторы вставляются прямо в паузы и хвосты ведущего канала A, создавая иллюзию четвёртого канала с дилеем.">Single-channel delay echo: decaying echo taps are woven directly into rests of Channel A, creating the illusion of a 4th delay channel without stealing polyphony.</li>
           <li data-en="50 Hz pitch slides, octave-blip attacks &amp; fat detuned unison: portamento glides on ascending leaps, 20 ms +12 st attack transients, and dual-oscillator detuned phase chorus on climax sections."
-              data-ru="Питч-слайды 50 Гц, блип-атаки и detuned-унисон: плавные подъезды на восходящих скачках, 20-мс октавный щелчок атаки и жирный фазовый унисон двух расстроенных каналов на кульминациях.">Питч-слайды 50 Гц, блип-атаки и detuned-унисон: плавные подъезды на восходящих скачках, 20-мс октавный щелчок атаки и жирный фазовый унисон двух расстроенных каналов на кульминациях.</li>
+              data-ru="Питч-слайды 50 Гц, блип-атаки и detuned-унисон: плавные подъезды на восходящих скачках, 20-мс октавный щелчок атаки и жирный фазовый унисон двух расстроенных каналов на кульминациях.">50 Hz pitch slides, octave-blip attacks &amp; fat detuned unison: portamento glides on ascending leaps, 20 ms +12 st attack transients, and dual-oscillator detuned phase chorus on climax sections.</li>
           <li data-en="Chamber opening drop &amp; 3-frame ZX drums: tracks open as a delicate 2-voice duet before dropping in bouncy bass and 3-frame pitch-sweep kick/snare multiplexing at bar 5."
-              data-ru="Камерный вход с дропом и 3-кадровые ZX-ударные: первые 3,5 такта звучат прозрачным дуэтом без баса, после чего через басовый затакт и сбивку вступает полный грув с питч-дроп бочкой и снейром.">Камерный вход с дропом и 3-кадровые ZX-ударные: первые 3,5 такта звучат прозрачным дуэтом без баса, после чего через басовый затакт и сбивку вступает полный грув с питч-дроп бочкой и снейром.</li>
+              data-ru="Камерный вход с дропом и 3-кадровые ZX-ударные: первые 3,5 такта звучат прозрачным дуэтом без баса, после чего через басовый затакт и сбивку вступает полный грув с питч-дроп бочкой и снейром.">Chamber opening drop &amp; 3-frame ZX drums: tracks open as a delicate 2-voice duet before dropping in bouncy bass and 3-frame pitch-sweep kick/snare multiplexing at bar 5.</li>
         </ul>
       </div>
-    </div>
-  </section>
-
-  <section id="experiments" class="docs-section">
-    <h2 data-en="Blind A/B experimental progression (Rounds 101–106)" data-ru="Хроника слепых A/B-экспериментов (Раунды 101–106)">Хроника слепых A/B-экспериментов (Раунды 101–106)</h2>
-    <p style="margin:0 0 12px;color:var(--ink-2);max-width:85ch"
-       data-en="Every architectural change was validated in zero-spoiler blind review mode (?blind=1): tracks were shuffled deterministically under 3-character FNV-1a codes with all titles, model names, prompts, and source audio hidden until ratings were locked."
-       data-ru="Каждое архитектурное решение проверялось в строгом слепом режиме (?blind=1): треки перемешивались под трёхсимвольными хеш-кодами FNV-1a с полным скрытием названий, моделей, промптов и исходного аудио до завершения оценки.">Каждое архитектурное решение проверялось в строгом слепом режиме (?blind=1): треки перемешивались под трёхсимвольными хеш-кодами FNV-1a с полным скрытием названий, моделей, промптов и исходного аудио до завершения оценки.</p>
-    <div class="data-table-wrap">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th data-en="Round" data-ru="Раунд">Раунд</th>
-            <th data-en="Hypothesis tested (blind)" data-ru="Проверяемая гипотеза (вслепую)">Проверяемая гипотеза (вслепую)</th>
-            <th class="num" data-en="Tracks" data-ru="Треков">Треков</th>
-            <th class="num" data-en="Keep / Reject" data-ru="Keep / Reject">Keep / Reject</th>
-            <th class="num" data-en="Blind avg" data-ru="Средний балл">Средний балл</th>
-            <th data-en="Key empirical finding" data-ru="Главный вывод">Главный вывод</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Round 101</td>
-            <td data-en="Calibration: polyphonic ACE vs SkyTNT vs Dizzy DNA" data-ru="Калибровка: полифонический ACE vs SkyTNT vs Dizzy DNA">Калибровка: полифонический ACE vs SkyTNT vs Dizzy DNA</td>
-            <td class="num">12</td>
-            <td class="num">5 / 3</td>
-            <td class="num">3.17 ★</td>
-            <td data-en="SkyTNT &amp; Dizzy DNA tied at 3.75★; polyphonic ACE failed (2.00★); 50 Hz arps &amp; R13 bass fatigued the ear"
-                data-ru="SkyTNT и Dizzy DNA дали по 3.75★, полифонический ACE провалился (2.00★); выявлены перегруз R13-баса и усталость от 50 Гц арпеджио">SkyTNT и Dizzy DNA дали по 3.75★, полифонический ACE провалился (2.00★); выявлены перегруз R13-баса и усталость от 50 Гц арпеджио</td>
-          </tr>
-          <tr>
-            <td>Round 102</td>
-            <td data-en="50 Hz tempo/mix fix, but 24-bar unrepeated A→B→C neural chains" data-ru="Фикс темпа 50 Гц и микса, но длинные 24-тактовые склейки A→B→C">Фикс темпа 50 Гц и микса, но длинные 24-тактовые склейки A→B→C</td>
-            <td class="num">16</td>
-            <td class="num">0 / 2</td>
-            <td class="num">3.06 ★</td>
-            <td data-en="Sound &amp; speed praised, but 24 bars without internal motif repetition felt like random wandering"
-                data-ru="Звук и темп выровнялись, но без быстрого повтора мотива длинная генерация развалилась в «случайное блуждание»">Звук и темп выровнялись, но без быстрого повтора мотива длинная генерация развалилась в «случайное блуждание»</td>
-          </tr>
-          <tr>
-            <td>Round 103</td>
-            <td data-en="Short 4-bar hook + rhymed AA' period + mechanical macrostructures" data-ru="Короткое 4-тактовое ядро + рифма AA' + механические макроструктуры">Короткое 4-тактовое ядро + рифма AA' + механические макроструктуры</td>
-            <td class="num">12</td>
-            <td class="num">4 / 0</td>
-            <td class="num">3.58 ★</td>
-            <td data-en="First blind 5★ winner; SkyTNT averaged 4.00★ with zero rejects; stepping sequences outperformed 6×A rondos"
-                data-ru="Первый слепой 5★ трек, 0 reject, SkyTNT вышел на 4.00★; секвенция +2/+4 обыграла однообразное рондо">Первый слепой 5★ трек, 0 reject, SkyTNT вышел на 4.00★; секвенция +2/+4 обыграла однообразное рондо</td>
-          </tr>
-          <tr>
-            <td>Round 104</td>
-            <td data-en="3-way head-to-head: Solo monophonic ACE (pYIN+BP) vs SkyTNT vs Dizzy DNA" data-ru="Честный тест сольного моно-ACE (pYIN+BP) против SkyTNT и Dizzy DNA">Честный тест сольного моно-ACE (pYIN+BP) против SkyTNT и Dizzy DNA</td>
-            <td class="num">12</td>
-            <td class="num">3 / 6</td>
-            <td class="num">3.08 ★</td>
-            <td data-en="4/4 Solo-ACE tracks hit 2★ reject (rubato off-grid syncopation drift); Dizzy DNA led at 3.75★"
-                data-ru="4 из 4 треков Solo-ACE вслепую ушли в 2★ reject (рубато аудио-диффузии ломает чип-сетку); ветка ACE закрыта">4 из 4 треков Solo-ACE вслепую ушли в 2★ reject (рубато аудио-диффузии ломает чип-сетку); ветка ACE закрыта</td>
-          </tr>
-          <tr>
-            <td>Round 105</td>
-            <td data-en="4-arm single-factor ablation: Drama vs Groove vs Harmony vs ChipFX" data-ru="Раздельный тест 4 фич поодиночке: Drama / Groove / Harmony / ChipFX">Раздельный тест 4 фич поодиночке: Drama / Groove / Harmony / ChipFX</td>
-            <td class="num">12</td>
-            <td class="num">7 / 0</td>
-            <td class="num">3.67 ★</td>
-            <td data-en="Groove (4.00★, 3/3 keep) &amp; ChipFX (4.00★, 3/3 keep) eliminated boredom; artificial B/C overrides cut"
-                data-ru="Чистая победа Groove и ChipFX (обе по 4.00★, 6 из 6 keep, оценки до 4.5★); неудачные вставки в B/C отсеяны">Чистая победа Groove и ChipFX (обе по 4.00★, 6 из 6 keep, оценки до 4.5★); неудачные вставки в B/C отсеяны</td>
-          </tr>
-          <tr class="highlight-row">
-            <td>Round 106</td>
-            <td data-en="Synergy: Groove + ChipFX + 4-bar chamber intro drop (4 SkyTNT + 4 Dizzy DNA)" data-ru="Синергия победителей: Groove + ChipFX + камерный вход с дропом (4 + 4)">Синергия победителей: Groove + ChipFX + камерный вход с дропом (4 + 4)</td>
-            <td class="num">8</td>
-            <td class="num">7 / 0</td>
-            <td class="num">4.38 ★</td>
-            <td data-en="4 out of 8 tracks rated 5★ keep (50% 5★ rate; 3/3 4/4 SkyTNT tracks hit 5★); 87.5% keep, 0 rejects"
-                data-ru="4 из 8 треков получили 5★ keep (все 4/4 треки SkyTNT — 5★, Dizzy DNA — 100% keep), 0 reject">4 из 8 треков получили 5★ keep (все 4/4 треки SkyTNT — 5★, Dizzy DNA — 100% keep), 0 reject</td>
-          </tr>
-        </tbody>
-      </table>
     </div>
   </section>
 
   <section id="run-locally" class="docs-section" style="border-bottom:0">
-    <h2 data-en="Hardware formats &amp; local workstation setup" data-ru="Форматы файлов и запуск локальной мастерской">Форматы файлов и запуск локальной мастерской</h2>
+    <h2 data-en="Hardware formats &amp; local workstation setup" data-ru="Форматы файлов и запуск локальной мастерской">Hardware formats &amp; local workstation setup</h2>
     <div class="docs-cols">
       <div class="doc-block">
-        <h3 data-en="Play on real ZX Spectrum / Atari ST hardware or emulators" data-ru="Воспроизведение на реальном железе и в эмуляторах">Воспроизведение на реальном железе и в эмуляторах</h3>
-        <p data-en="Every track in this gallery ships in three synchronized formats under gallery/media/ with SHA-256 verification in tracks.json:"
-           data-ru="Каждый трек в этой галерее доступен сразу в трёх синхронных форматах с контрольными суммами SHA-256 в tracks.json:">Каждый трек в этой галерее доступен сразу в трёх синхронных форматах с контрольными суммами SHA-256 в tracks.json:</p>
+        <h3 data-en="Play on real ZX Spectrum / Atari ST hardware or emulators" data-ru="Воспроизведение на реальном железе и в эмуляторах">Play on real ZX Spectrum / Atari ST hardware or emulators</h3>
+        <p data-en="Every track in this gallery ships in three synchronized formats under media/ with SHA-256 verification in tracks.json:"
+           data-ru="Каждый трек в этой галерее доступен сразу в трёх синхронных форматах с контрольными суммами SHA-256 в tracks.json:">Every track in this gallery ships in three synchronized formats under media/ with SHA-256 verification in tracks.json:</p>
         <ul>
-          <li data-en="YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with seamless loop frame pointer, ready for Ayumi, ZX-Spectrum/Atari ST players, and Vortex/PSG toolchains."
-              data-ru="YM6 (.ym) — точный 50-герцовый поток 14 регистров чипа (частота 1.7734 МГц) с указателем кадра бесшовной петли для эмуляторов и аппаратных плееров.">YM6 (.ym) — точный 50-герцовый поток 14 регистров чипа (частота 1.7734 МГц) с указателем кадра бесшовной петли для эмуляторов и аппаратных плееров.</li>
+          <li data-en="YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with seamless loop frame pointer, ready for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains."
+              data-ru="YM6 (.ym) — точный 50-герцовый поток 14 регистров чипа (частота 1.7734 МГц) с указателем кадра бесшовной петли для эмуляторов и аппаратных плееров.">YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with seamless loop frame pointer, ready for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains.</li>
           <li data-en="MIDI (.mid) — 3-channel symbolic score (Ch 1 Lead, Ch 2 Counterpoint/Double, Ch 3 Bass) for DAW or tracker import."
-              data-ru="MIDI (.mid) — трёхканальная символьная партитура (канал 1 — лид, канал 2 — контрапункт/унисон, канал 3 — бас) для импорта в DAW или трекер.">MIDI (.mid) — трёхканальная символьная партитура (канал 1 — лид, канал 2 — контрапункт/унисон, канал 3 — бас) для импорта в DAW или трекер.</li>
+              data-ru="MIDI (.mid) — трёхканальная символьная партитура (канал 1 — лид, канал 2 — контрапункт/унисон, канал 3 — бас) для импорта в DAW или трекер.">MIDI (.mid) — 3-channel symbolic score (Ch 1 Lead, Ch 2 Counterpoint/Double, Ch 3 Bass) for DAW or tracker import.</li>
           <li data-en="MP3 (.mp3) — cycle-accurate AY-3-8910 offline render via Ayumi."
-              data-ru="MP3 (.mp3) — аудиорендер через точный эмулятор чипа Ayumi (AY-3-8910).">MP3 (.mp3) — аудиорендер через точный эмулятор чипа Ayumi (AY-3-8910).</li>
+              data-ru="MP3 (.mp3) — аудиорендер через точный эмулятор чипа Ayumi (AY-3-8910).">MP3 (.mp3) — cycle-accurate AY-3-8910 offline render via Ayumi.</li>
         </ul>
       </div>
       <div class="doc-block">
-        <h3 data-en="Run the local AI4AY generator &amp; blind review workstation" data-ru="Запуск генератора и слепой разметки на своём ПК">Запуск генератора и слепой разметки на своём ПК</h3>
+        <h3 data-en="Run the local AI4AY generator &amp; workstation" data-ru="Запуск локального генератора и мастерской">Run the local AI4AY generator &amp; workstation</h3>
         <p data-en="Requires Windows, Python 3.11, uv, Node.js, FFmpeg, and a CUDA-capable NVIDIA GPU. No external APIs or cloud services are used:"
-           data-ru="Требуются Windows, Python 3.11, uv, Node.js, FFmpeg и видеокарта NVIDIA с поддержкой CUDA. Облачные API не используются:">Требуются Windows, Python 3.11, uv, Node.js, FFmpeg и видеокарта NVIDIA с поддержкой CUDA. Облачные API не используются:</p>
+           data-ru="Требуются Windows, Python 3.11, uv, Node.js, FFmpeg и видеокарта NVIDIA с поддержкой CUDA. Облачные API не используются:">Requires Windows, Python 3.11, uv, Node.js, FFmpeg, and a CUDA-capable NVIDIA GPU. No external APIs or cloud services are used:</p>
         <pre class="code-block">git clone https://github.com/altsoph/AI4AY.git
 cd AI4AY
 python bootstrap.py
-python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</pre>
+python main.py --open          # http://127.0.0.1:8878/</pre>
       </div>
     </div>
   </section>
 
   <footer>
-    <span data-en="AI4AY · MIT License (application code) · Offline &amp; GitHub Pages static showcase"
-          data-ru="AI4AY · Лицензия MIT (код приложения) · Автономная витрина для офлайн-просмотра и GitHub Pages">AI4AY · Лицензия MIT (код приложения) · Автономная витрина для офлайн-просмотра и GitHub Pages</span>
+    <span data-en="AI4AY · MIT License (application code) · Static showcase for offline playback &amp; GitHub Pages"
+          data-ru="AI4AY · Лицензия MIT (код приложения) · Статичная витрина для офлайн-прослушивания и GitHub Pages">AI4AY · MIT License (application code) · Static showcase for offline playback &amp; GitHub Pages</span>
     <span><a href="tracks.json">tracks.json</a> · <a href="https://github.com/altsoph/AI4AY" target="_blank" rel="noopener">github.com/altsoph/AI4AY</a></span>
   </footer>
 </div>
@@ -724,7 +734,8 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
 (() => {
   const DATA = JSON.parse(document.getElementById('gallery-data').textContent);
   const tracks = DATA.tracks;
-  let lang = localStorage.getItem('ai4ay-gallery-lang') || 'ru';
+  let lang = localStorage.getItem('ai4ay-site-lang') || 'en';
+  if (lang !== 'en' && lang !== 'ru') lang = 'en';
   let filter = 'all';
   const rawHash = location.hash.slice(1);
   let currentId = tracks.some(t => t.id === rawHash) ? rawHash : tracks[0].id;
@@ -752,6 +763,19 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
     return m + ':' + String(s).padStart(2, '0');
   }
 
+  function trackTitle(t) {
+    return lang === 'ru' ? (t.titleRu || t.titleEn) : t.titleEn;
+  }
+
+  function trackBrief(t) {
+    return lang === 'ru' ? (t.briefRu || t.briefEn) : t.briefEn;
+  }
+
+  function sourceLabel(t) {
+    if (t.source === 'zx-heritage') return lang === 'ru' ? 'Наследие ZX' : 'ZX Heritage';
+    return 'SkyTNT';
+  }
+
   function visibleTracks() {
     if (filter === 'five') return tracks.filter(t => t.rating >= 5);
     if (filter === 'all') return tracks;
@@ -773,8 +797,11 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
     langSel.value = lang;
     document.querySelectorAll('[data-en]').forEach(el => {
       if (el === playBtn) return;
-      el.textContent = el.dataset[lang];
+      el.textContent = el.dataset[lang] || el.dataset.en;
     });
+    if (rollBox.dataset.titleEn) {
+      rollBox.title = lang === 'ru' ? rollBox.dataset.titleRu : rollBox.dataset.titleEn;
+    }
     updatePlayLabel();
     renderList();
     renderStage(false);
@@ -796,13 +823,12 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
       btn.className = 'track-row';
       btn.setAttribute('role', 'listitem');
       btn.setAttribute('aria-current', t.id === currentId ? 'true' : 'false');
-      const srcLabel = t.source === 'dizzy-heritage' ? 'Dizzy DNA' : 'SkyTNT';
       const stars = '★'.repeat(t.rating);
       btn.innerHTML = `
         <span class="row-idx">${String(i + 1).padStart(2, '0')}</span>
         <span>
-          <span class="row-title">${escapeHtml(t.cleanTitle)}</span>
-          <span class="row-sub">${escapeHtml(srcLabel)} · ${escapeHtml(t.key)} · ${t.bpm} BPM · ${escapeHtml(t.meter)}</span>
+          <span class="row-title">${escapeHtml(trackTitle(t))}</span>
+          <span class="row-sub">${escapeHtml(sourceLabel(t))} · ${escapeHtml(t.key)} · ${t.bpm} BPM · ${escapeHtml(t.meter)}</span>
         </span>
         <span class="row-meta"><span class="row-score">${stars}</span> · ${fmtTime(t.duration)}</span>
       `;
@@ -821,18 +847,18 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
 
   function renderStage(reloadAudio) {
     const t = currentTrack();
-    const srcLabel = t.source === 'dizzy-heritage' ? 'Dizzy DNA' : 'SkyTNT';
-    document.getElementById('stage-kicker').textContent = `${srcLabel} · Round ${t.round} · ${t.id}`;
-    document.getElementById('stage-rating').textContent = `${t.rating} / 5 ★` + (t.decision === 'keep' ? ' · keep' : '');
-    document.getElementById('stage-title').textContent = t.cleanTitle;
-    document.getElementById('stage-brief').textContent = t.brief || '';
+    document.getElementById('stage-kicker').textContent = `${sourceLabel(t)} · ${t.id}`;
+    document.getElementById('stage-rating').textContent = `${t.rating} / 5 ★`;
+    document.getElementById('stage-title').textContent = trackTitle(t);
+    document.getElementById('stage-brief').textContent = trackBrief(t);
 
+    const formLabel = lang === 'ru' ? (t.formLabelRu || t.formLabelEn) : t.formLabelEn;
     const specs = [
       [lang === 'ru' ? 'Тональность' : 'Key', t.key],
       [lang === 'ru' ? 'Темп' : 'Tempo', `${t.bpm} BPM (${t.meter})`],
       [lang === 'ru' ? 'Длительность' : 'Duration', fmtTime(t.duration)],
+      [lang === 'ru' ? 'Форма' : 'Form', formLabel],
     ];
-    if (t.lineage) specs.push([lang === 'ru' ? 'Наследие' : 'Lineage', t.lineage]);
     document.getElementById('stage-specs').innerHTML = specs
       .map(([k, v]) => `<span>${escapeHtml(k)}: <strong>${escapeHtml(v)}</strong></span>`)
       .join('');
@@ -893,7 +919,7 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
     ctx.scale(dpr, dpr);
     ctx.clearRect(0, 0, w, h);
 
-    const topBar = 22;
+    const topBar = 24;
     ctx.fillStyle = '#1b1d20';
     ctx.fillRect(0, 0, w, topBar);
     ctx.strokeStyle = '#2d3035';
@@ -928,7 +954,7 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
     minP = Math.max(24, minP - 2);
     maxP = Math.min(96, maxP + 2);
     const span = Math.max(12, maxP - minP);
-    const colors = ['#e4ba79', '#97c8bb', '#c8acc7'];
+    const colors = ['#e4ba79', '#97c8bb', '#d49a89'];
     const bodyH = h - topBar - 8;
 
     for (const ch of [2, 1, 0]) {
@@ -1017,7 +1043,7 @@ python main.py --open          # http://127.0.0.1:8878/ (blind mode: ?blind=1)</
 
   langSel.onchange = () => {
     lang = langSel.value;
-    localStorage.setItem('ai4ay-gallery-lang', lang);
+    localStorage.setItem('ai4ay-site-lang', lang);
     applyLang();
   };
 
@@ -1048,15 +1074,17 @@ def main():
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--dest', type=Path, default=ROOT / 'gallery')
     parser.add_argument('--bitrate', default='96k')
+    parser.add_argument('--max-round', type=int, default=106, help='Highest round to include (prevents leaking an active review batch)')
+    parser.add_argument('--reencode', action='store_true', help='Force re-encoding MP3 files and refreshing ID3 metadata')
     args = parser.parse_args()
 
     ffmpeg = find_ffmpeg()
     library = Library(args.data)
     manifest = library.manifest()
     feedback = library.feedback()
-    picked = select_finalists(manifest, feedback)
+    picked = select_finalists(manifest, feedback, max_round=args.max_round)
     if not picked:
-        raise SystemExit('No blind-selected finalists found.')
+        raise SystemExit('No selected finalists found.')
 
     dest = args.dest
     media_dir = dest / 'media'
@@ -1066,11 +1094,48 @@ def main():
         if old_f.stem not in expected_ids:
             old_f.unlink()
 
+    # Copy 09-Alien brand icons into gallery/
+    brand_dir = ROOT / 'assets/brand'
+    if brand_dir.exists():
+        shutil.copy2(brand_dir / 'favicon.svg', dest / 'favicon.svg')
+        shutil.copy2(brand_dir / 'favicon.ico', dest / 'favicon.ico')
+        shutil.copy2(brand_dir / '32.png', dest / 'icon-32.png')
+        shutil.copy2(brand_dir / '256.png', dest / 'logo-256.png')
+
+    # Count occurrences of each theme slug so multi-version finalists get clean Roman numerals (I / II / III)
+    slug_totals = collections.Counter(extract_theme_slug(tid) for _, _, _, tid, _, _ in picked)
+    slug_seen = collections.Counter()
+
     gallery_tracks = []
     for rating, _, rnd, tid, track, rev in picked:
         gen = find_generated_record(args.data, track)
         style = gen.get('style', {})
-        clean_title = track['title'].split('·')[0].strip()
+        slug = extract_theme_slug(tid)
+        slug_seen[slug] += 1
+        roman_map = {1: 'II', 2: 'I', 3: 'III'} if slug_totals[slug] == 2 else {1: 'III', 2: 'II', 3: 'I'}
+        ver_suffix = f' ({roman_map.get(slug_seen[slug], slug_seen[slug])})' if slug_totals[slug] > 1 else ''
+
+        base_en = ENGLISH_TITLES.get(slug) or slug.replace('-', ' ').title()
+        title_en = base_en + ver_suffix
+        title_ru = track['title'].split('·')[0].strip() + ver_suffix
+
+        source_generic = 'zx-heritage' if track['source'] == 'dizzy-heritage' else 'skytnt'
+        raw_macro = style.get('form') or ''
+        macro_slug, form_en, form_ru = MACRO_GENERIC_MAP.get(
+            raw_macro,
+            ('zx_structured_form', 'Looped multi-section AY macrostructure', 'Многочастная зацикленная макроструктура AY'),
+        )
+        feat_mode = gen.get('featureMode') or style.get('featureMode') or ('synergy' if rnd >= 106 else 'classic')
+
+        meter_arr = style.get('meter') or track.get('meter') or [4, 4]
+        meter_str = f'{meter_arr[0]}/{meter_arr[1]}'
+        bpm_val = round(float(style.get('exactBpm') or style.get('bpm') or track.get('bpm') or 115), 1)
+        if bpm_val.is_integer():
+            bpm_val = int(bpm_val)
+        key_str = style.get('key', track.get('key', 'C Major'))
+
+        brief_en = build_english_brief(key_str, bpm_val, meter_str, source_generic, form_en, feat_mode)
+        brief_ru = sanitize_ru_text(gen.get('musicalBrief') or style.get('brief') or track.get('brief', ''))
 
         wav_src = args.data / 'public' / track['files']['ayumi']
         ym_src = args.data / 'public' / track['files']['ym']
@@ -1080,42 +1145,37 @@ def main():
         ym_rel = f'media/{tid}.ym'
         mid_rel = f'media/{tid}.mid'
 
-        if not (dest / mp3_rel).exists():
+        # Re-tag MP3s cleanly in English without franchise names if missing or --reencode requested
+        if args.reencode or not (dest / mp3_rel).exists():
             subprocess.run([
                 ffmpeg, '-y', '-loglevel', 'error',
                 '-i', str(wav_src),
                 '-ac', '1', '-ar', '44100', '-b:a', args.bitrate,
-                '-metadata', f'title={track["title"]}',
+                '-metadata', f'title={title_en}',
                 '-metadata', 'artist=AI4AY (AY-3-8910 / Ayumi)',
-                '-metadata', 'album=AI4AY Blind-Tested Finalists',
+                '-metadata', 'album=AI4AY ZX Spectrum Chiptune Finalists',
                 str(dest / mp3_rel),
             ], check=True)
         shutil.copy2(ym_src, dest / ym_rel)
         shutil.copy2(mid_src, dest / mid_rel)
 
-        meter_arr = style.get('meter') or track.get('meter') or [4, 4]
-        meter_str = f'{meter_arr[0]}/{meter_arr[1]}'
-        bpm_val = round(float(style.get('exactBpm') or style.get('bpm') or track.get('bpm') or 115), 1)
-        if bpm_val.is_integer():
-            bpm_val = int(bpm_val)
-
         gallery_tracks.append(dict(
             id=tid,
-            round=str(rnd),
-            title=track['title'],
-            cleanTitle=clean_title,
-            source=track['source'],
+            titleEn=title_en,
+            titleRu=title_ru,
+            source=source_generic,
             model=gen.get('model', track.get('model', '')),
             rating=rating,
-            decision=rev.get('decision', ''),
-            key=style.get('key', track.get('key', '')),
+            key=key_str,
             bpm=bpm_val,
             meter=meter_str,
             duration=round(float(track.get('duration', 0)), 2),
-            macrostructure=style.get('form', ''),
+            macrostructure=macro_slug,
+            formLabelEn=form_en,
+            formLabelRu=form_ru,
             formSummary=gen.get('formSummary', track.get('formSummary', '')),
-            lineage=gen.get('lineage', style.get('lineage', '')),
-            brief=re.sub(r'^\[[^\]]+\]\s*', '', (gen.get('musicalBrief') or style.get('brief') or track.get('brief', ''))).strip(),
+            briefEn=brief_en,
+            briefRu=brief_ru,
             seed=gen.get('seed'),
             files=dict(mp3=mp3_rel, ym=ym_rel, midi=mid_rel),
             sha256=dict(
@@ -1129,11 +1189,12 @@ def main():
     payload = dict(
         format='ai4ay-finalists-gallery',
         chip='AY-3-8910 (1.7734 MHz ZX Spectrum clock, 50 Hz YM6 frame rate, Ayumi renderer)',
-        selection='Blind-reviewed finalists rated 4-5 stars',
+        selection='Curated 4-5 star 3-channel AY-3-8910 compositions',
         count=len(gallery_tracks),
         tracks=[{k: v for k, v in t.items() if k != 'notes'} for t in gallery_tracks],
     )
-    (dest / 'tracks.json').write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding='utf8')
+    tracks_json_str = json.dumps(payload, ensure_ascii=False, indent=2)
+    (dest / 'tracks.json').write_text(tracks_json_str, encoding='utf8')
     (dest / '.nojekyll').write_text('', encoding='utf8')
 
     embedded_json = json.dumps(dict(count=len(gallery_tracks), tracks=gallery_tracks), ensure_ascii=False, separators=(',', ':'))
@@ -1144,10 +1205,10 @@ def main():
     readme_md = (
         '# AI4AY Static Showcase & Finalists Gallery\n\n'
         'Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**\n\n'
-        f'Self-contained bilingual (`RU / EN`) project overview and interactive listening room of **{len(gallery_tracks)} blind-selected 3-channel AY-3-8910 finalists**.\n\n'
-        '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, blind A/B experimental table, live 3-channel piano roll, clickable macrostructure sections, and seamless loop).\n'
-        '- `media/*.mp3` — authentic AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
-        '- `media/*.ym` — 50 Hz `YM6!` hardware register streams for ZX Spectrum / Atari ST / YM players.\n'
+        f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions**.\n\n'
+        '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, clickable macrostructure sections, and seamless loop).\n'
+        '- `media/*.mp3` — cycle-accurate AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
+        '- `media/*.ym` — 50 Hz `YM6` hardware register streams for ZX Spectrum / Atari ST / YM players.\n'
         '- `media/*.mid` — 3-channel arranged MIDI scores.\n'
         '- Metadata & SHA-256 checksums: [tracks.json](tracks.json).\n\n'
         'Rebuild from the working library:\n\n'
@@ -1157,8 +1218,21 @@ def main():
     )
     (dest / 'README.md').write_text(readme_md, encoding='utf8')
 
+    # Strict audit: zero franchise mentions and zero blind-test section leaks across text and MP3 ID3 tags
+    banned_terms = ('dizzy', 'yolkfolk', 'magicland', 'seymour', 'blind test', 'blind-test', 'blind review', 'blind-review', 'слепые тесты', 'слепого отбора')
+    for doc_name, content in [('index.html', html_out), ('tracks.json', tracks_json_str), ('README.md', readme_md)]:
+        low = content.lower()
+        for banned in banned_terms:
+            if banned in low:
+                raise AssertionError(f'Found banned term {banned!r} inside gallery/{doc_name}')
+    for mp3_file in sorted(media_dir.glob('*.mp3')):
+        head_text = mp3_file.read_bytes()[:4096].decode('utf8', errors='ignore').lower()
+        for banned in banned_terms:
+            if banned in head_text:
+                raise AssertionError(f'Found banned ID3 term {banned!r} inside gallery/media/{mp3_file.name} (run with --reencode)')
+
     total_bytes = sum(p.stat().st_size for p in dest.rglob('*') if p.is_file())
-    print(f'Built gallery/ static site with {len(gallery_tracks)} finalists ({total_bytes / (1024 * 1024):.2f} MiB total)', flush=True)
+    print(f'Built clean English-default gallery/ with {len(gallery_tracks)} finalists ({total_bytes / (1024 * 1024):.2f} MiB total)', flush=True)
 
 
 if __name__ == '__main__':
