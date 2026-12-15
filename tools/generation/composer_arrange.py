@@ -10,14 +10,14 @@ STRONG_CONSONANCES = {0, 3, 4, 7, 8, 9}
 
 
 def snap_tracker_bpm(bpm, meter):
-    """Snap BPM to true 50Hz quarter-beat frame multiples in a relaxed gameplay tempo zone."""
+    """Snap BPM to true 50Hz frame multiples across slow ballad (93.8), mid adventure (107-125), and brisk arcade (136-150) zones."""
     rate = 50.0
     if meter == [6, 8]:
-        clamped = max(115.0, min(140.0, float(bpm)))
-        candidates = [60.0 * rate / (2 * f8) for f8 in [11, 12, 13]]  # 136.36, 125.0, 115.38
+        clamped = max(105.0, min(152.0, float(bpm)))
+        candidates = [60.0 * rate / (2 * f8) for f8 in [10, 11, 12, 13, 14]]  # 150.0, 136.36, 125.0, 115.38, 107.14
     else:
-        clamped = max(104.0, min(125.0, float(bpm)))
-        candidates = [60.0 * rate / fpb for fpb in [24, 25, 26, 28]]  # 125.0, 120.0, 115.38, 107.14
+        clamped = max(90.0, min(152.0, float(bpm)))
+        candidates = [60.0 * rate / fpb for fpb in [20, 22, 24, 25, 26, 28, 30, 32]]  # 150.0 .. 93.75
     return round(min(candidates, key=lambda c: abs(c - clamped)), 4)
 
 
@@ -104,16 +104,20 @@ def build_rhymed_period(core_4bars_raw, style, role='A'):
     root = style['root']
     scale = style['scale']
     low, high = style.get('pitchRange', [60, 79])
-    high = min(high, 80)
+    high = min(high, 81)
+    archetype = style.get('seedArchetype', '')
 
     core = clean_short_phrase(core_4bars_raw, style, bars=4)
     if not core:
         return []
 
-    # Anchor bar 0 downbeat on a clear triad tone so the hook starts with authority
-    if core[0]['start'] > 0.5:
+    # Allow intentional upbeat/offbeat riff openings (<= 0.5 beat rest on bar 0) for syncopated_riff / anacrusis_hornpipe
+    max_open_rest = 0.5 if archetype in ('syncopated_riff', 'anacrusis_hornpipe') else 0.25
+    if core[0]['start'] > max_open_rest:
         core[0]['start'] = 0.0
     triad_pcs = [0, 3 if minor else 4, 7] if role == 'A' else [3 if minor else 4, 7, 2, 0]
+    if archetype == 'dorian_folk_turn' and role == 'A':
+        triad_pcs = [0, 3 if minor else 4, 7, 2]
     if (core[0]['pitch'] - root) % 12 not in triad_pcs:
         core[0]['pitch'] = min(
             [root + o * 12 + pc for o in range(-1, 3) for pc in triad_pcs],
@@ -189,15 +193,23 @@ def evaluate_short_hook(core_4bars, style):
     """Score a 4-bar core melody for memorability, clear rhythmic profile, and singing contour."""
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     length = 4 * bar
-    if not core_4bars or len(core_4bars) < max(8, int(4 * 2.2)):
+    archetype = style.get('seedArchetype', '')
+    lyrical_mode = (bar <= 3.0) or (archetype in ('lyrical_cantilena', 'courtly_waltz_3_4'))
+    motor_mode = (archetype == 'baroque_motor_16th')
+    leap_mode = archetype in ('fanfare_leap', 'pendulum_pedal_hook', 'descending_sequence')
+
+    min_total = 6 if lyrical_mode else 8
+    max_total = int(length * (2.85 if motor_mode else 2.45))
+    if not core_4bars or len(core_4bars) < min_total:
         return dict(valid=False, score=-100.0, reason='too_few_notes')
-    if len(core_4bars) > int(length * 2.3):
+    if len(core_4bars) > max_total:
         return dict(valid=False, score=-60.0, reason='overly_busy_hook')
 
     lead = sorted(core_4bars, key=lambda n: n['start'])
     hook_notes = [n for n in lead if n['start'] < 2 * bar]
     ans_notes = [n for n in lead if 2 * bar <= n['start'] < 4 * bar]
-    if len(hook_notes) < 4 or len(ans_notes) < 3:
+    min_hook = 3 if lyrical_mode else 4
+    if len(hook_notes) < min_hook or len(ans_notes) < 3:
         return dict(valid=False, score=-55.0, reason='incomplete_hook_or_answer')
 
     end = 0.0
@@ -211,7 +223,7 @@ def evaluate_short_hook(core_4bars, style):
 
     pitches = [n['pitch'] for n in lead]
     span = max(pitches) - min(pitches)
-    if not (5 <= span <= 15):
+    if not (5 <= span <= 16):
         return dict(valid=False, score=-40.0, reason='bad_pitch_span')
 
     # Reject monotonous single-pitch hammering
@@ -222,14 +234,16 @@ def evaluate_short_hook(core_4bars, style):
     jumps = [abs(b - a) for a, b in zip(pitches, pitches[1:])]
     step_share = sum(1 <= j <= 4 for j in jumps) / max(1, len(jumps))
     large_share = sum(j > 7 for j in jumps) / max(1, len(jumps))
-    if large_share > 0.18 or any(j > 12 for j in jumps):
+    max_large_share = 0.28 if leap_mode else 0.20
+    if large_share > max_large_share or any(j > 12 for j in jumps):
         return dict(valid=False, score=-35.0, reason='excessive_leaps')
 
     total_n = len(lead)
     dur_counts = collections.Counter(round(n['duration'] * 4) for n in lead)
     entropy = -sum((c / total_n) * math.log2(c / total_n) for c in dur_counts.values())
     dom_dur = max(dur_counts.values()) / total_n
-    if dom_dur > (0.86 if style['meter'] == [6, 8] else 0.80):
+    max_dom = 0.88 if (style['meter'] == [6, 8] or motor_mode) else 0.82
+    if dom_dur > max_dom:
         return dict(valid=False, score=-32.0, reason='flat_monotonous_rhythm')
 
     # Bonus when bar 0 and bar 1 (or bar 2) share a catchy rhythmic motif cell
@@ -550,9 +564,10 @@ def prepare_loop_tail(period_notes, period_chords, first_pitch, style):
         if n['start'] + n['duration'] > b7_start + half:
             n['duration'] = b7_start + half - n['start']
         trimmed.append(n)
-    pickup_p = snap_to_scale(first_pitch - 1 if minor else first_pitch + 2, root, scale, allow_leading=True)
+    prefer_below = minor or (first_pitch >= 78)
+    pickup_p = snap_to_scale(first_pitch - 1 if prefer_below else first_pitch + 2, root, scale, allow_leading=True)
     if abs(pickup_p - first_pitch) > 3 or pickup_p == first_pitch:
-        pickup_p = snap_to_scale(first_pitch + 2, root, scale, allow_leading=True)
+        pickup_p = snap_to_scale(first_pitch - 2 if first_pitch >= 78 else first_pitch + 2, root, scale, allow_leading=True)
     trimmed.append(dict(channel=0, pitch=pickup_p, start=b7_start + half, duration=half, velocity=80))
     return trimmed, chords
 
@@ -564,41 +579,43 @@ def active_pitch_at(notes, t):
     return None
 
 
-def sculpt_groove_half(notes_4b, bar, root, scale):
+def sculpt_groove_half(notes_4b, bar, root, scale, allow_dotted_snap=True, allow_anticipation=True):
     """Add hornpipe dotted snaps (0.75 + 0.25) and syncopated bar-1 anticipation identically to a 4-bar half."""
     notes = sorted([copy.deepcopy(n) for n in notes_4b], key=lambda x: x['start'])
     # 1. Hornpipe dotted snaps (at most one per bar on beat-aligned stepwise eighth-note pairs)
-    snapped_bars = set()
-    for i in range(len(notes) - 1):
-        n0, n1 = notes[i], notes[i + 1]
-        b_idx = int(n0['start'] // bar)
-        if b_idx in snapped_bars:
-            continue
-        # Allow integer beats in 4/4 & 3/4, or compound dotted-quarter beats (0.0, 1.5) in 6/8
-        on_pulse = (abs(n0['start'] - round(n0['start'])) < 1e-5) or (abs(bar - 3.0) < 1e-5 and abs((n0['start'] % 1.5)) < 1e-5)
-        contiguous = abs((n0['start'] + n0['duration']) - n1['start']) < 1e-5
-        if on_pulse and contiguous and abs(n0['duration'] - 0.5) < 1e-5 and abs(n1['duration'] - 0.5) < 1e-5:
-            if 1 <= abs(n1['pitch'] - n0['pitch']) <= 4:
-                n0['duration'] = 0.75
-                n1['start'] += 0.25
-                n1['duration'] = 0.25
-                snapped_bars.add(b_idx)
+    if allow_dotted_snap:
+        snapped_bars = set()
+        for i in range(len(notes) - 1):
+            n0, n1 = notes[i], notes[i + 1]
+            b_idx = int(n0['start'] // bar)
+            if b_idx in snapped_bars:
+                continue
+            # Allow integer beats in 4/4 & 3/4, or compound dotted-quarter beats (0.0, 1.5) in 6/8
+            on_pulse = (abs(n0['start'] - round(n0['start'])) < 1e-5) or (abs(bar - 3.0) < 1e-5 and abs((n0['start'] % 1.5)) < 1e-5)
+            contiguous = abs((n0['start'] + n0['duration']) - n1['start']) < 1e-5
+            if on_pulse and contiguous and abs(n0['duration'] - 0.5) < 1e-5 and abs(n1['duration'] - 0.5) < 1e-5:
+                if 1 <= abs(n1['pitch'] - n0['pitch']) <= 4:
+                    n0['duration'] = 0.75
+                    n1['start'] += 0.25
+                    n1['duration'] = 0.25
+                    snapped_bars.add(b_idx)
 
-    # 2. Syncopated barline anticipation going into bar 1 (and bar 2 if 4/4)
-    for target_bar in (1,):
-        b_time = target_bar * bar
-        idx = next((i for i, n in enumerate(notes) if abs(n['start'] - b_time) < 1e-5), None)
-        if idx is not None and idx > 0:
-            prev_n = notes[idx - 1]
-            cur_n = notes[idx]
-            if abs((prev_n['start'] + prev_n['duration']) - b_time) < 1e-5 and prev_n['duration'] >= 0.75:
-                prev_n['duration'] -= 0.5
-                cur_n['start'] -= 0.5
-                cur_n['duration'] += 0.5
+    # 2. Syncopated barline anticipation going into bar 1
+    if allow_anticipation:
+        for target_bar in (1,):
+            b_time = target_bar * bar
+            idx = next((i for i, n in enumerate(notes) if abs(n['start'] - b_time) < 1e-5), None)
+            if idx is not None and idx > 0:
+                prev_n = notes[idx - 1]
+                cur_n = notes[idx]
+                if abs((prev_n['start'] + prev_n['duration']) - b_time) < 1e-5 and prev_n['duration'] >= 0.75:
+                    prev_n['duration'] -= 0.5
+                    cur_n['start'] -= 0.5
+                    cur_n['duration'] += 0.5
     return notes
 
 
-def sculpt_groove_period(period_notes, style):
+def sculpt_groove_period(period_notes, style, allow_dotted_snap=True, allow_anticipation=True):
     """Apply lively dotted hornpipe snaps, syncopations, and anacrusis pickup while preserving exact hook rhyme."""
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     half = 4 * bar
@@ -606,8 +623,8 @@ def sculpt_groove_period(period_notes, style):
     minor = is_minor_style(style)
     h1 = [copy.deepcopy(n) for n in period_notes if n['start'] < half - 1e-5]
     h2 = [dict(copy.deepcopy(n), start=n['start'] - half) for n in period_notes if n['start'] >= half - 1e-5]
-    g1 = sculpt_groove_half(h1, bar, root, scale)
-    g2 = sculpt_groove_half(h2, bar, root, scale)
+    g1 = sculpt_groove_half(h1, bar, root, scale, allow_dotted_snap=allow_dotted_snap, allow_anticipation=allow_anticipation)
+    g2 = sculpt_groove_half(h2, bar, root, scale, allow_dotted_snap=allow_dotted_snap, allow_anticipation=allow_anticipation)
 
     # Add a nimble 2-sixteenth anacrusis pickup at the end of bar 3 leading into bar 4 hook repeat!
     if g1 and g2:
@@ -1023,7 +1040,7 @@ def apply_drama_block(arr, drm, melody, chords, style, sec_len, blk, blk_idx, to
     return sorted(notes, key=lambda x: (x['start'], x['channel'])), sorted(drums, key=lambda x: x['start'])
 
 
-def apply_chamber_intro_drop(arr, drm, style):
+def apply_chamber_intro_drop(arr, drm, style, profile_name='classic_reed_flute'):
     """Clean 3.5-bar chamber opening (no bass, no drums) -> ascending 3-note bass pickup & tom/snare drop at bar 4!"""
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     root = style['root']
@@ -1039,13 +1056,36 @@ def apply_chamber_intro_drop(arr, drm, style):
     drums = [copy.deepcopy(d) for d in drm if d['start'] >= 4 * bar - 1e-5]
     if bar >= 3.0:
         home_low = 36 + (root % 12) - (12 if 36 + (root % 12) > 46 else 0)
-        pickup_pitches = [home_low + 7, home_low + (8 if minor else 9), home_low + 11]
-        for (pt, pd), pp, pv in zip([(4 * bar - 1.5, 0.5), (4 * bar - 1.0, 0.5), (4 * bar - 0.5, 0.5)], pickup_pitches, [74, 82, 90]):
-            kept.append(dict(channel=2, pitch=pp, start=pt, duration=pd, velocity=pv, inst='bass_bouncy'))
-        drums.extend([
-            dict(start=4 * bar - 1.0, kind='chip_tom', channel=1),
-            dict(start=4 * bar - 0.5, kind='chip_snare', channel=1),
-        ])
+        b_inst = 'bass_bouncy'
+        if profile_name == 'music_box_celesta':
+            b_inst = 'bass_pizzicato'
+            if home_low < 40:
+                home_low += 12
+        elif profile_name == 'baritone_cello_duet':
+            b_inst = 'bass_warm'
+            if home_low > 38:
+                home_low -= 12
+        elif profile_name == 'harpsichord_consort':
+            b_inst = 'bass_gentle_bounce'
+        elif profile_name == 'bowed_swell_echo':
+            b_inst = 'bass_warm'
+        elif profile_name == 'demoscene_saw_synth':
+            b_inst = 'bass_hw_saw'
+            if home_low > 40:
+                home_low -= 12
+        if home_low >= 42:
+            pickup_pitches = [home_low - 5, home_low - (4 if minor else 3), home_low - 1]
+        else:
+            pickup_pitches = [home_low + 7, home_low + (8 if minor else 9), home_low + 11]
+        for (pt, pd), pp, pv in zip([(4 * bar - 1.5, 0.5), (4 * bar - 1.0, 0.5), (4 * bar - 0.5, 0.5)], pickup_pitches, [72, 79, 86]):
+            kept.append(dict(channel=2, pitch=pp, start=pt, duration=pd, velocity=pv, inst=b_inst))
+        if profile_name in ('classic_reed_flute', 'demoscene_saw_synth'):
+            drums.extend([
+                dict(start=4 * bar - 1.0, kind='chip_tom', channel=1),
+                dict(start=4 * bar - 0.5, kind='chip_snare', channel=1),
+            ])
+        elif profile_name in ('baritone_cello_duet', 'bowed_swell_echo'):
+            drums.append(dict(start=4 * bar - 0.5, kind='soft_brush', channel=1))
     return sorted(kept, key=lambda x: (x['start'], x['channel'])), sorted(drums, key=lambda x: x['start'])
 
 
@@ -1133,12 +1173,19 @@ def apply_layer_stage(arr, drm, layer_mode, style, sec_len):
             kept.append(n)
         return kept, []
 
+    prof = style.get('instrumentProfile', 'classic_reed_flute')
+
     if layer_mode == 'bass_no_drums':
         # Full 3-voice groove (ChA + ChB + ChC syncopated bass), holding drums back until the big drop + 2-beat pickup fill!
-        fill_drums = [
-            dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
-            dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
-        ]
+        if prof in ('harpsichord_consort', 'music_box_celesta'):
+            fill_drums = []
+        elif prof in ('baritone_cello_duet', 'bowed_swell_echo'):
+            fill_drums = [dict(start=sec_len - 0.5, kind='soft_brush', channel=1)]
+        else:
+            fill_drums = [
+                dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
+                dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
+            ]
         return notes, fill_drums
 
     if layer_mode == 'overture_fanfare':
@@ -1151,21 +1198,42 @@ def apply_layer_stage(arr, drm, layer_mode, style, sec_len):
         # Rising 4-bar dominant fanfare bass in bars 4..7
         dom_low = 36 + ((root + 7) % 12) - (12 if 36 + ((root + 7) % 12) > 46 else 0)
         home_low = 36 + (root % 12) - (12 if 36 + (root % 12) > 46 else 0)
+        b_inst = {
+            'music_box_celesta': 'bass_pizzicato',
+            'baritone_cello_duet': 'bass_warm',
+            'harpsichord_consort': 'bass_gentle_bounce',
+            'bowed_swell_echo': 'bass_warm',
+            'demoscene_saw_synth': 'bass_hw_saw',
+        }.get(prof, 'bass_bouncy')
+        if prof == 'music_box_celesta':
+            dom_low = clamp_octave_band(dom_low, 40, 52)
+            home_low = clamp_octave_band(home_low, 40, 52)
+        elif prof in ('baritone_cello_duet', 'demoscene_saw_synth'):
+            dom_low = clamp_octave_band(dom_low, 31, 43)
+            home_low = clamp_octave_band(home_low, 31, 43)
         t = half
         k = 0
         while t < sec_len - 1e-5:
             d = min(1.0 if t < sec_len - bar else 0.5, sec_len - t)
             prog = (t - half) / max(1.0, sec_len - half)
             bp = (home_low if t < sec_len - 2 * bar else dom_low) + (12 if k % 2 == 1 and t >= sec_len - bar else 0)
-            kept.append(dict(channel=2, pitch=bp, start=t, duration=d, velocity=int(round(64 + 24 * prog)), inst='bass_bouncy'))
+            kept.append(dict(channel=2, pitch=bp, start=t, duration=d, velocity=int(round(62 + 22 * prog)), inst=b_inst))
             t += d
             k += 1
-        fanfare_drums = [
-            dict(start=sec_len - 2.0, kind='chip_kick', channel=2),
-            dict(start=sec_len - 1.5, kind='chip_tom', channel=1),
-            dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
-            dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
-        ]
+        if prof in ('harpsichord_consort', 'music_box_celesta'):
+            fanfare_drums = []
+        elif prof in ('baritone_cello_duet', 'bowed_swell_echo'):
+            fanfare_drums = [
+                dict(start=sec_len - 1.0, kind='soft_tabor', channel=2),
+                dict(start=sec_len - 0.5, kind='soft_brush', channel=1),
+            ]
+        else:
+            fanfare_drums = [
+                dict(start=sec_len - 2.0, kind='chip_kick', channel=2),
+                dict(start=sec_len - 1.5, kind='chip_tom', channel=1),
+                dict(start=sec_len - 1.0, kind='chip_tom', channel=1),
+                dict(start=sec_len - 0.5, kind='chip_snare', channel=1),
+            ]
         return sorted(kept, key=lambda x: (x['start'], x['channel'])), fanfare_drums
 
     return notes, drums
@@ -1258,6 +1326,326 @@ def apply_chipfx_block(arr, drm, melody, chords, style, sec_len, blk):
                 drums_out.append(dict(start=b0 + 2.0, kind='chip_snare', channel=1))
 
     return sorted(lead_out + ch1_out + ch2_in, key=lambda x: (x['start'], x['channel'])), sorted(drums_out, key=lambda x: x['start'])
+
+
+INSTRUMENT_PROFILE_ORDER = [
+    'classic_reed_flute',
+    'music_box_celesta',
+    'baritone_cello_duet',
+    'harpsichord_consort',
+    'bowed_swell_echo',
+    'demoscene_saw_synth',
+]
+
+INSTRUMENT_PROFILES = {
+    'classic_reed_flute': dict(label='Singing Flute & Lute (C4–G5)', grooveSnap=True),
+    'music_box_celesta': dict(label='High Music-Box Celesta & Harp (C5–C6, +1 oct)', grooveSnap=False),
+    'baritone_cello_duet': dict(label='Low Baritone Cello + High Bell Descant (D3–G4, -1 oct)', grooveSnap=True),
+    'harpsichord_consort': dict(label='Baroque Plucked Harpsichord Consort (Chiff 8\'+4\')', grooveSnap=False),
+    'bowed_swell_echo': dict(label='Bowed Strings / Concertina Swell & Lush Echo', grooveSnap=False),
+    'demoscene_saw_synth': dict(label='R13 Analog Sawtooth Synth Bass + Razor Lead', grooveSnap=True),
+}
+
+
+def choose_instrument_profile(style, index=0):
+    raw = (style.get('instrumentProfile') or 'auto_diverse').strip()
+    if raw in INSTRUMENT_PROFILES:
+        return raw
+    # Deterministic rotation across all 6 profiles so batches cover every sonic world evenly
+    seed_hint = int(style.get('seedHint') or 0)
+    rnd_num = int(str(style.get('round') or 0)) if str(style.get('round') or '').isdigit() else 0
+    return INSTRUMENT_PROFILE_ORDER[(rnd_num + seed_hint + index) % len(INSTRUMENT_PROFILE_ORDER)]
+
+
+def clamp_octave_band(pitch, low, high):
+    p = int(pitch)
+    while p < low:
+        p += 12
+    while p > high:
+        p -= 12
+    return p
+
+
+def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_root, cur_scale, profile_name):
+    """
+    Reshape 3-channel octave architecture, 50Hz ADSR/chiff/swell/R13 timbres, climax coupling,
+    and drum kit policy for the chosen AY-3-8910 Ensemble Profile.
+    """
+    if profile_name == 'classic_reed_flute':
+        return arr, drm
+
+    bar = style['meter'][0] * 4.0 / style['meter'][1]
+    n_bars = max(1, int(round(sec_len / bar)))
+    is_climax = bool(blk.get('climax')) or (blk['label'] in ("AA'(var)", "A(+2)→A'(+4)", "AA'(+2st)"))
+    is_c_sec = (blk['src'] == 'C')
+
+    lead_notes = sorted([copy.deepcopy(n) for n in arr if n['channel'] == 0], key=lambda x: x['start'])
+    ch1_notes = sorted([copy.deepcopy(n) for n in arr if n['channel'] == 1], key=lambda x: x['start'])
+    ch2_notes = sorted([copy.deepcopy(n) for n in arr if n['channel'] == 2], key=lambda x: x['start'])
+
+    # 1. HIGH SOPRANO MUSIC-BOX CELESTA & HARP (+1 OCTAVE: Bb4..C#6)
+    if profile_name == 'music_box_celesta':
+        main_lead = []
+        for n in lead_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'] + 12, 70, 85)
+            n.pop('slideFrom', None)
+            n.pop('slideFrames', None)
+            if n.get('inst') == 'lead_echo':
+                n['inst'] = 'lead_echo_crystal'
+                n['velocity'] = min(50, n.get('velocity', 42) + 4)
+            else:
+                n['inst'] = 'arp_harpsichord' if is_c_sec else 'lead_celesta'
+                n['velocity'] = 88
+                if abs(n['start'] % (4 * bar)) < 1e-5 and n['pitch'] + 12 <= 93:
+                    n['ornament'] = [12, 0]
+                else:
+                    n.pop('ornament', None)
+                main_lead.append(n)
+
+        if is_climax:
+            ch1_out = []
+            for m in main_lead:
+                if m['duration'] < 0.24:
+                    continue
+                p2 = diatonic_below(m['pitch'], cur_root, cur_scale, steps_down=5)
+                p2 = clamp_octave_band(p2, 58, min(77, m['pitch'] - 3))
+                if (m['pitch'] - p2) % 12 in (1, 11):
+                    p2 = diatonic_below(m['pitch'], cur_root, cur_scale, steps_down=2)
+                ch1_out.append(dict(channel=1, pitch=p2, start=m['start'], duration=m['duration'], velocity=70, inst='counter_harp'))
+        else:
+            ch1_out = []
+            for n in ch1_notes:
+                mp = active_pitch_at(main_lead, n['start'])
+                hi_cap = min(74, (mp - 3) if mp else 74)
+                p = clamp_octave_band(n['pitch'] + 12, 58, max(62, hi_cap))
+                if mp and (mp - p) % 12 in (1, 11):
+                    p = clamp_octave_band(p - 2, 57, max(62, hi_cap))
+                n['pitch'] = p
+                n['inst'] = 'arp_gentle' if n.get('arp') else 'counter_harp'
+                n['velocity'] = min(72, n.get('velocity', 68))
+                ch1_out.append(n)
+
+        for n in ch2_notes:
+            p = clamp_octave_band(n['pitch'], 40, 52)
+            mp = active_pitch_at(main_lead, n['start'])
+            if mp and (mp - p) % 12 in (1, 11):
+                p = clamp_octave_band(p - 2, 38, 52)
+            n['pitch'] = p
+            n['inst'] = 'bass_pizzicato'
+            n['velocity'] = min(76, n.get('velocity', 76))
+
+        drums_out = []
+        if is_climax:
+            for b in range(n_bars):
+                drums_out.append(dict(start=b * bar, kind='soft_brush', channel=1))
+        return sorted(lead_notes + ch1_out + ch2_notes, key=lambda x: (x['start'], x['channel'])), drums_out
+
+    # 2. BARITONE CELLO LEAD (-1 OCTAVE: D3..F#4) + HIGH BELL/FLUTE DESCANT ABOVE (B4..B5)
+    if profile_name == 'baritone_cello_duet':
+        # If the macrostructure itself asks for a register-swap contrast block, flip briefly to soprano flute relief!
+        if blk.get('registerSwap') == 'baritone_bells':
+            for n in lead_notes:
+                n['pitch'] = clamp_octave_band(n['pitch'], 62, 79)
+                if n.get('inst') != 'lead_echo':
+                    n['inst'] = 'lead_flute'
+            for n in ch2_notes:
+                n['pitch'] = clamp_octave_band(n['pitch'], 33, 45)
+                n['inst'] = 'bass_warm'
+            light = [dict(start=b * bar, kind='soft_tabor', channel=2) for b in range(n_bars)]
+            return sorted(lead_notes + ch1_notes + ch2_notes, key=lambda x: (x['start'], x['channel'])), light
+
+        main_bari = []
+        for n in lead_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'] - 12, 50, 66)
+            n.pop('ornament', None)
+            if n.get('inst') == 'lead_echo':
+                n['velocity'] = 38
+            else:
+                n['inst'] = 'lead_pluck' if blk['src'] == 'B' else 'lead_baritone_cello'
+                n['velocity'] = 92
+                main_bari.append(n)
+
+        for n in ch2_notes:
+            p = clamp_octave_band(n['pitch'] - 12, 31, 43)
+            mp = active_pitch_at(main_bari, n['start'])
+            if mp and (mp - p) % 12 in (1, 11):
+                p = clamp_octave_band(p - 2, 30, 43)
+            n['pitch'] = p
+            n['inst'] = 'bass_warm'
+            n['velocity'] = min(75, n.get('velocity', 76))
+
+        ch1_out = []
+        if is_climax:
+            # Regal octave coupling: baritone cello in ChA + singing soprano flute +12st above in ChB!
+            for m in main_bari:
+                ch1_out.append(dict(
+                    channel=1,
+                    pitch=clamp_octave_band(m['pitch'] + 12, 64, 79),
+                    start=m['start'],
+                    duration=m['duration'],
+                    velocity=72,
+                    inst='lead_flute',
+                ))
+        else:
+            # Shimmering crystal bell/flute descant dancing ABOVE the baritone lead in 71..83
+            for ci, ch in enumerate(chords):
+                s0, dur = ch['start'], ch['duration']
+                s1 = s0 + dur
+                tri = ch['triad']
+                hi_root = clamp_octave_band(72 + ch['root_pc'], 71, 79)
+                tones = sorted({clamp_octave_band(hi_root + iv, 71, 83) for iv in (0, tri[1], tri[2], 12)})
+                order = [1, 2, 0, 3, 2, 1, 3, 0]
+                t = s0
+                k = 0
+                step = 1.0 if is_c_sec else 0.5
+                while t < s1 - 1e-5:
+                    d = min(step, s1 - t)
+                    p = tones[order[(k + ci) % len(order)] % len(tones)]
+                    mp = active_pitch_at(main_bari, t)
+                    if mp is not None and (p - mp) % 12 in (1, 11):
+                        p = tones[0]
+                    if mp is not None and p < mp + 7:
+                        p = min(84, p + 12)
+                    inst_b = 'counter_flute' if is_c_sec else ('counter_harp' if k % 2 == 0 else 'counter_flute')
+                    ch1_out.append(dict(channel=1, pitch=p, start=t, duration=d, velocity=64 if k % 2 == 0 else 60, inst=inst_b))
+                    t += d
+                    k += 1
+
+        drums_out = []
+        if not is_c_sec:
+            for b in range(n_bars):
+                b0 = b * bar
+                drums_out.append(dict(start=b0, kind='soft_tabor', channel=2))
+                if bar >= 3.0:
+                    drums_out.append(dict(start=b0 + bar * 0.5, kind='soft_brush', channel=1))
+        return sorted(lead_notes + ch1_out + ch2_notes, key=lambda x: (x['start'], x['channel'])), drums_out
+
+    # 3. BAROQUE HARPSICHORD & LUTE CONSORT (Chiff Attack, Mordents, 8'+4' Coupler, Zero Drums)
+    if profile_name == 'harpsichord_consort':
+        main_lead = []
+        for i, n in enumerate(lead_notes):
+            n['pitch'] = clamp_octave_band(n['pitch'], 58, 79)
+            n.pop('slideFrom', None)
+            n.pop('slideFrames', None)
+            if n.get('inst') == 'lead_echo':
+                n['inst'] = 'lead_echo_crystal'
+                n['velocity'] = 42
+            else:
+                n['inst'] = 'lead_harpsichord'
+                n['velocity'] = 88
+                if n['duration'] >= 0.75 and i % 3 == 0:
+                    upper = snap_to_scale(n['pitch'] + 2, cur_root, cur_scale)
+                    n['ornament'] = [0, max(1, min(2, upper - n['pitch'])), 0]
+                else:
+                    n.pop('ornament', None)
+                main_lead.append(n)
+
+        if is_climax:
+            # Two-manual 8'+4' harpsichord coupler: upper +12st octave stop or crisp baroque 6ths!
+            ch1_out = []
+            for m in main_lead:
+                if m['pitch'] + 12 <= 83:
+                    p2 = m['pitch'] + 12
+                    vel2 = 64
+                else:
+                    p2 = diatonic_below(m['pitch'], cur_root, cur_scale, steps_down=5)
+                    vel2 = 72
+                ch1_out.append(dict(channel=1, pitch=p2, start=m['start'], duration=m['duration'], velocity=vel2, inst='counter_harpsichord'))
+        else:
+            ch1_out = []
+            for n in ch1_notes:
+                n['pitch'] = clamp_octave_band(n['pitch'], 50, 69)
+                n['inst'] = 'arp_harpsichord' if n.get('arp') else 'counter_harpsichord'
+                n['velocity'] = min(74, n.get('velocity', 70))
+                ch1_out.append(n)
+
+        for n in ch2_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'], 36, 48)
+            n['inst'] = 'bass_gentle_bounce'
+            n['velocity'] = min(78, n.get('velocity', 78))
+
+        return sorted(lead_notes + ch1_out + ch2_notes, key=lambda x: (x['start'], x['channel'])), []
+
+    # 4. BOWED STRINGS / CONCERTINA SWELL & LUSH ECHO (Slow Fade-In, Tremolo, Legato Glides)
+    if profile_name == 'bowed_swell_echo':
+        prev_main_p = None
+        for n in lead_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'], 62, 82)
+            n.pop('ornament', None)
+            n.pop('slideFrom', None)
+            n.pop('slideFrames', None)
+            if n.get('inst') == 'lead_echo':
+                n['inst'] = 'lead_echo'
+                n['velocity'] = min(54, n.get('velocity', 44) + 7)
+            else:
+                n['inst'] = 'lead_flute' if is_c_sec else 'lead_bowed_swell'
+                n['velocity'] = 89
+                if prev_main_p is not None and abs(n['pitch'] - prev_main_p) >= 3 and n['duration'] >= 0.5:
+                    step_dir = 1 if n['pitch'] > prev_main_p else -1
+                    n['slideFrom'] = n['pitch'] - step_dir * min(3, abs(n['pitch'] - prev_main_p))
+                    n['slideFrames'] = 4
+                prev_main_p = n['pitch']
+
+        for n in ch1_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'], 52, 68)
+            if n.get('inst') != 'lead_detuned_double':
+                n['inst'] = 'arp_gentle' if n.get('arp') else 'counter_swell_pad'
+                n['velocity'] = min(70, n.get('velocity', 68))
+
+        for n in ch2_notes:
+            n['pitch'] = clamp_octave_band(n['pitch'], 36, 47)
+            n['inst'] = 'bass_warm'
+            n['velocity'] = min(77, n.get('velocity', 78))
+
+        drums_out = []
+        if not is_c_sec:
+            for b in range(n_bars):
+                b0 = b * bar
+                if is_climax:
+                    drums_out.append(dict(start=b0, kind='soft_tabor', channel=2))
+                if bar >= 3.0:
+                    drums_out.append(dict(start=b0 + bar * 0.5, kind='soft_brush', channel=1))
+        return sorted(lead_notes + ch1_notes + ch2_notes, key=lambda x: (x['start'], x['channel'])), drums_out
+
+    # 5. DEMOSCENE R13 ANALOG SAWTOOTH SYNTH BASS + RAZOR SYNTH LEAD
+    if profile_name == 'demoscene_saw_synth':
+        main_lead = []
+        for i, n in enumerate(lead_notes):
+            n['pitch'] = clamp_octave_band(n['pitch'], 62, 82)
+            if n.get('inst') == 'lead_echo':
+                n['velocity'] = 46
+            else:
+                n['inst'] = 'lead_razor_synth'
+                n['velocity'] = 93
+                if is_climax and n['duration'] >= 0.75 and i % 4 == 0 and 'slideFrom' not in n:
+                    n['ornament'] = [0, 12, 0]
+                main_lead.append(n)
+
+        for n in ch1_notes:
+            if n.get('inst') != 'lead_detuned_double':
+                n['pitch'] = clamp_octave_band(n['pitch'], 52, 68)
+                n['inst'] = 'arp_shimmer' if n.get('arp') else 'arp_harpsichord'
+                n['velocity'] = min(74, n.get('velocity', 72))
+
+        for n in ch2_notes:
+            # Keep R13 sawtooth bass in low G#1..G#2 (32..44) where 16-bit envelope divider has < 8 cents pitch accuracy!
+            p = clamp_octave_band(n['pitch'], 32, 44)
+            mp = active_pitch_at(main_lead, n['start'])
+            if mp and (mp - p) % 12 in (1, 11):
+                p = clamp_octave_band(p - 2, 31, 44)
+            n['pitch'] = p
+            n['inst'] = 'bass_hw_saw'
+            n['velocity'] = 84
+
+        drums_out = list(drm)
+        if is_climax and not is_c_sec and style['meter'] == [4, 4]:
+            for b in range(n_bars):
+                b0 = b * bar
+                drums_out.append(dict(start=b0 + 0.5, kind='hat', channel=1))
+                drums_out.append(dict(start=b0 + 2.5, kind='hat', channel=1))
+        return sorted(lead_notes + ch1_notes + ch2_notes, key=lambda x: (x['start'], x['channel'])), sorted(drums_out, key=lambda x: x['start'])
+
+    return arr, drm
 
 
 def build_contrasting_c_core(core_a_4bars, core_b_4bars, style):
@@ -1418,6 +1806,10 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
 
     feature_mode = work_style.get('featureMode', 'synergy')
     rich_harm = (feature_mode == 'harmony')
+    profile_name = choose_instrument_profile(work_style, index=index)
+    work_style['instrumentProfile'] = profile_name
+    profile_cfg = INSTRUMENT_PROFILES[profile_name]
+    archetype = work_style.get('seedArchetype', '')
 
     # Build rhymed 8-bar periods [4b + 4b] from short 4-bar cores A, B, and C!
     period_a_base = build_rhymed_period([n for n in core_a_raw if n['start'] < 4 * bar], work_style, role='A')
@@ -1432,9 +1824,11 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
     period_c_base = build_rhymed_period(c_src, work_style, role='B')
 
     if feature_mode in ('groove', 'synergy'):
-        period_a = sculpt_groove_period(period_a_base, work_style)
-        period_b = sculpt_groove_period(period_b_base, work_style)
-        period_c = sculpt_groove_period(period_c_base, work_style)
+        allow_snap = bool(profile_cfg.get('grooveSnap', True)) and (archetype not in ('lyrical_cantilena', 'baroque_motor_16th', 'courtly_waltz_3_4'))
+        allow_ant = archetype not in ('baroque_motor_16th', 'courtly_waltz_3_4')
+        period_a = sculpt_groove_period(period_a_base, work_style, allow_dotted_snap=allow_snap, allow_anticipation=allow_ant)
+        period_b = sculpt_groove_period(period_b_base, work_style, allow_dotted_snap=allow_snap, allow_anticipation=allow_ant)
+        period_c = sculpt_groove_period(period_c_base, work_style, allow_dotted_snap=allow_snap, allow_anticipation=allow_ant)
     else:
         period_a, period_b, period_c = period_a_base, period_b_base, period_c_base
 
@@ -1517,11 +1911,12 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                 arr_blk, drm_blk = apply_drama_block(arr_blk, drm_blk, mel_blk, ch_blk, work_style, sec_len, blk, blk_idx, len(blocks), next_root_pc)
             elif feature_mode in ('chipfx', 'synergy'):
                 arr_blk, drm_blk = apply_chipfx_block(arr_blk, drm_blk, mel_blk, ch_blk, work_style, sec_len, blk)
+                arr_blk, drm_blk = apply_instrument_profile_block(arr_blk, drm_blk, ch_blk, work_style, sec_len, blk, work_style['root'] + s1, work_style['scale'], profile_name)
                 if blk.get('layer'):
                     arr_blk, drm_blk = apply_layer_stage(arr_blk, drm_blk, blk['layer'], work_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
-                    arr_blk, drm_blk = apply_chamber_intro_drop(arr_blk, drm_blk, work_style)
-            if blk.get('registerSwap') == 'baritone_bells':
+                    arr_blk, drm_blk = apply_chamber_intro_drop(arr_blk, drm_blk, work_style, profile_name=profile_name)
+            if blk.get('registerSwap') == 'baritone_bells' and profile_name != 'baritone_cello_duet':
                 arr_blk, drm_blk = apply_baritone_bells_swap(arr_blk, drm_blk, ch_blk, work_style, sec_len)
             for n in arr_blk:
                 n['start'] += cursor
@@ -1557,11 +1952,12 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                 arr, drm = apply_drama_block(arr, drm, mel_v, ch_t, work_style, sec_len, blk, blk_idx, len(blocks), next_root_pc)
             elif feature_mode in ('chipfx', 'synergy'):
                 arr, drm = apply_chipfx_block(arr, drm, mel_v, ch_t, work_style, sec_len, blk)
+                arr, drm = apply_instrument_profile_block(arr, drm, ch_t, work_style, sec_len, blk, cur_root, cur_scale, profile_name)
                 if blk.get('layer'):
                     arr, drm = apply_layer_stage(arr, drm, blk['layer'], work_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
-                    arr, drm = apply_chamber_intro_drop(arr, drm, work_style)
-            if blk.get('registerSwap') == 'baritone_bells':
+                    arr, drm = apply_chamber_intro_drop(arr, drm, work_style, profile_name=profile_name)
+            if blk.get('registerSwap') == 'baritone_bells' and profile_name != 'baritone_cello_duet':
                 arr, drm = apply_baritone_bells_swap(arr, drm, ch_t, work_style, sec_len)
 
             for n in arr:
@@ -1585,6 +1981,7 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
         totalBars=total_bars,
         loopBeat=loop_beat,
         macrostructure=macro_name,
+        instrumentProfile=profile_name,
         formSummary=' → '.join(form_labels),
         qc=qc,
     )
@@ -1605,9 +2002,10 @@ def composition_quality(all_notes, style, total_beats, period_a, loop_beat, peri
 
     # Verify internal hook repetition inside period_a (bars 0..1 == bars 4..5)!
     rhyme_src = period_for_rhyme if period_for_rhyme is not None else period_a
+    min_hook_len = 3 if (bar <= 3.0 or style.get('seedArchetype') in ('lyrical_cantilena', 'courtly_waltz_3_4')) else 4
     b01 = [(round(n['start'] * 4), n['pitch']) for n in rhyme_src if 0.0 <= n['start'] < 2 * bar]
     b45 = [(round((n['start'] - 4 * bar) * 4), n['pitch']) for n in rhyme_src if 4 * bar <= n['start'] < 6 * bar]
-    hook_rhymed = (len(b01) >= 4 and b01 == b45)
+    hook_rhymed = (len(b01) >= min_hook_len and b01 == b45)
 
     step = 0.5
     clash = 0

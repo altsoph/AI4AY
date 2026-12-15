@@ -71,6 +71,16 @@ class Templates:
                 if meter not in ['4/4', '3/4', '6/8', '2/4']:
                     raise AppError(400, 'Unsupported time signature')
                 item['meter'] = list(map(int, meter.split('/')))
+            inst_prof = request.get('instrumentProfile')
+            if inst_prof:
+                if inst_prof not in {'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth'}:
+                    raise AppError(400, 'Invalid instrument profile')
+                item['instrumentProfile'] = inst_prof
+            seed_arch = request.get('seedArchetype')
+            if seed_arch:
+                if seed_arch not in {'auto_diverse','fanfare_leap','lyrical_cantilena','baroque_motor_16th','descending_sequence','syncopated_riff','pendulum_pedal_hook','dorian_folk_turn','anacrusis_hornpipe','compound_jig_6_8','pastoral_siciliana_6_8','courtly_waltz_3_4','from_template'}:
+                    raise AppError(400, 'Invalid opening seed style')
+                item['seedArchetype'] = seed_arch
             if request.get('clearPrimer'):
                 item.pop('primerBase64', None); item.pop('primerName', None)
             if request.get('primerBase64'):

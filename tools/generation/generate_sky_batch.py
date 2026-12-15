@@ -35,40 +35,203 @@ def primer_from_note_list(notes, style, bars=2):
         if n['start'] >= beats:
             continue
         dur = min(n['duration'], beats - n['start'])
-        track.append(['note', round(n['start'] * ppq), max(20, round(dur * 0.92 * ppq)), 0, int(n['pitch']), 85])
+        track.append(['note', round(n['start'] * ppq), max(20, round(dur * ppq)), 0, int(n['pitch']), 85])
     return [ppq, track], beats
 
 
-def make_primer(style):
-    if style.get('primerNotes'):
-        # For Dizzy DNA, use the first 2 bars as the crisp motivic hook; SkyTNT writes bars 3..4 answer!
-        return primer_from_note_list(style['primerNotes'], style, bars=2)
+SEED_ARCHETYPES_4_4 = [
+    'fanfare_leap',
+    'lyrical_cantilena',
+    'baroque_motor_16th',
+    'descending_sequence',
+    'syncopated_riff',
+    'pendulum_pedal_hook',
+    'dorian_folk_turn',
+    'anacrusis_hornpipe',
+]
 
+
+def choose_seed_archetype(style, index=0):
+    meter = style.get('meter', [4, 4])
+    raw = (style.get('seedArchetype') or 'auto_diverse').strip()
+    if meter == [6, 8]:
+        return raw if raw in ('compound_jig_6_8', 'pastoral_siciliana_6_8') else ('pastoral_siciliana_6_8' if index % 2 == 1 else 'compound_jig_6_8')
+    if meter == [3, 4]:
+        return 'courtly_waltz_3_4'
+    if raw in SEED_ARCHETYPES_4_4:
+        return raw
+    rnd_num = int(str(style.get('round') or 0)) if str(style.get('round') or '').isdigit() else 0
+    seed_hint = int(style.get('seedHint') or 0)
+    return SEED_ARCHETYPES_4_4[(rnd_num + seed_hint + index) % len(SEED_ARCHETYPES_4_4)]
+
+
+def degree_to_pitch(style, deg):
+    scale = style['scale']
+    octv, idx = divmod(int(deg), len(scale))
+    p = style['root'] + scale[idx] + 12 * octv
+    while p < 57:
+        p += 12
+    while p > 82:
+        p -= 12
+    return p
+
+
+def mutate_heritage_notes(primer_notes, style, mode='none'):
     bar = style['meter'][0] * 4.0 / style['meter'][1]
-    ppq = 480
-    rhythms_by_meter = {
-        4: [[0.5, 0.5, 1.0, 0.5, 0.5, 1.0], [0.5, 0.5, 0.5, 1.0, 0.5, 1.0]],
-        3: [[1.0, 0.5, 0.5, 1.0], [0.5, 0.5, 1.0, 1.0]],
-        6: [[1.0, 0.5, 0.5, 0.5, 0.5], [1.0, 0.5, 1.5]],
-        2: [[0.5, 0.5, 1.0], [0.5, 0.5, 0.5, 0.5]],
-    }[style['meter'][0]]
+    if not primer_notes or mode in ('', 'none', None):
+        return [dict(n) for n in primer_notes]
+    if mode == 'bars_3_4_swap':
+        b23 = [dict(n, start=n['start'] - 2 * bar) for n in primer_notes if 2 * bar <= n['start'] < 4 * bar]
+        b01 = [dict(n, start=n['start'] + 2 * bar) for n in primer_notes if 0 <= n['start'] < 2 * bar]
+        if len(b23) >= 4:
+            return sorted(b23 + b01, key=lambda x: x['start'])
+    if mode == 'contour_inversion':
+        minor = is_minor_style(style)
+        pivot = primer_notes[0]['pitch']
+        center = style['root'] + (7 if not minor else 7)
+        out = []
+        for n in primer_notes:
+            p = snap_to_scale(center - (n['pitch'] - pivot), style['root'], style['scale'], allow_leading=minor, allow_dorian=minor)
+            while p < 60:
+                p += 12
+            while p > 80:
+                p -= 12
+            out.append(dict(n, pitch=p))
+        return out
+    if mode == 'third_lift':
+        minor = is_minor_style(style)
+        out = []
+        for n in primer_notes:
+            p = snap_to_scale(n['pitch'] + 3, style['root'], style['scale'], allow_leading=minor, allow_dorian=minor)
+            while p > 80:
+                p -= 12
+            out.append(dict(n, pitch=p))
+        return out
+    return [dict(n) for n in primer_notes]
 
-    track = [
-        ['set_tempo', 0, int(60e6 / style['bpm'])],
-        ['time_signature', 0, style['meter'][0], int(math.log2(style['meter'][1])), 24, 8],
-        ['patch_change', 0, 0, 74],
-    ]
-    phrases = style.get('phrases') or [[0, 2, 4, 3, 2], [2, 4, 3, 1, 0]]
-    for b in range(2):
-        phrase = phrases[b % len(phrases)]
-        rhythm = rhythms_by_meter[b % len(rhythms_by_meter)]
-        t = b * bar
-        for k, duration in enumerate(rhythm):
-            degree = phrase[k % len(phrase)]
-            pitch = style['root'] + style['scale'][degree % 7] + 12 * (degree // 7)
-            track.append(['note', round(t * ppq), round(duration * ppq), 0, pitch, 85])
-            t += duration
-    return [ppq, track], 2 * bar
+
+def build_archetype_primer_notes(style, archetype):
+    bar = style['meter'][0] * 4.0 / style['meter'][1]
+    if style['meter'] == [6, 8]:
+        if archetype == 'pastoral_siciliana_6_8':
+            cells = [
+                [(4, 1.5), (2, 1.0), (0, 0.5)],
+                [(1, 1.0), (2, 0.5), (4, 1.5)],
+            ]
+        else:
+            cells = [
+                [(0, 0.5), (2, 0.5), (4, 0.5), (7, 1.0), (5, 0.5)],
+                [(4, 1.0), (2, 0.5), (3, 0.5), (1, 0.5), (2, 0.5)],
+            ]
+    elif style['meter'] == [3, 4]:
+        cells = [
+            [(4, 1.5), (5, 0.5), (7, 1.0)],
+            [(6, 1.0), (4, 0.5), (2, 0.5), (4, 1.0)],
+        ]
+    elif style['meter'] == [2, 4]:
+        cells = [
+            [(0, 0.5), (2, 0.5), (4, 1.0)],
+            [(5, 0.5), (4, 0.5), (2, 0.5), (1, 0.5)],
+        ]
+    elif archetype == 'fanfare_leap':
+        cells = [
+            [(0, 1.0), (4, 1.0), (7, 1.5), (6, 0.5)],
+            [(5, 0.5), (4, 0.5), (2, 1.0), (4, 2.0)],
+        ]
+    elif archetype == 'lyrical_cantilena':
+        cells = [
+            [(2, 1.5), (4, 0.5), (5, 2.0)],
+            [(4, 1.0), (2, 1.0), (1, 2.0)],
+        ]
+    elif archetype == 'baroque_motor_16th':
+        cells = [
+            [(0, 0.5), (2, 0.25), (4, 0.25), (7, 0.5), (6, 0.5), (7, 0.25), (5, 0.25), (4, 0.5), (2, 1.0)],
+            [(3, 0.5), (5, 0.25), (7, 0.25), (6, 0.5), (4, 0.5), (2, 1.0), (1, 1.0)],
+        ]
+    elif archetype == 'descending_sequence':
+        cells = [
+            [(7, 1.0), (6, 0.5), (5, 0.5), (4, 1.0), (5, 0.5), (3, 0.5)],
+            [(4, 1.0), (3, 0.5), (2, 0.5), (1, 1.0), (2, 1.0)],
+        ]
+    elif archetype == 'syncopated_riff':
+        cells = [
+            [(0, 0.5), (4, 1.0), (3, 0.5), (2, 1.0), (0, 0.5), (-1, 0.5)],
+            [(0, 0.75), (2, 0.25), (4, 1.0), (5, 0.5), (4, 1.5)],
+        ]
+    elif archetype == 'pendulum_pedal_hook':
+        cells = [
+            [(0, 0.5), (4, 0.5), (2, 0.5), (4, 0.5), (3, 0.5), (4, 0.5), (2, 1.0)],
+            [(1, 0.5), (4, 0.5), (3, 0.5), (4, 0.5), (5, 1.0), (4, 1.0)],
+        ]
+    elif archetype == 'dorian_folk_turn':
+        cells = [
+            [(4, 0.5), (5, 0.5), (4, 0.5), (2, 0.5), (0, 1.0), (2, 1.0)],
+            [(3, 0.5), (4, 0.5), (6, 1.0), (4, 1.5), (2, 0.5)],
+        ]
+    else:  # anacrusis_hornpipe
+        cells = [
+            [(-3, 0.5), (0, 0.75), (1, 0.25), (2, 1.0), (4, 0.5), (2, 1.0)],
+            [(3, 0.5), (2, 0.5), (1, 0.75), (2, 0.25), (4, 1.0), (1, 1.0)],
+        ]
+
+    notes = []
+    for b_idx, bar_cells in enumerate(cells):
+        t = b_idx * bar
+        for deg, dur in bar_cells:
+            if t >= (b_idx + 1) * bar - 1e-6:
+                break
+            d = min(dur, (b_idx + 1) * bar - t)
+            notes.append(dict(start=round(t, 4), duration=round(d, 4), pitch=degree_to_pitch(style, deg)))
+            t += d
+    return notes
+
+
+def make_primer(style, index=0):
+    if style.get('primerNotes'):
+        mutated = mutate_heritage_notes(style['primerNotes'], style, mode=style.get('seedMutation', 'none'))
+        return primer_from_note_list(mutated, style, bars=2)
+
+    if style.get('phrases') and style.get('seedArchetype') == 'from_template':
+        bar = style['meter'][0] * 4.0 / style['meter'][1]
+        ppq = 480
+        rhythms_by_meter = {
+            4: [[0.5, 0.5, 1.0, 0.5, 0.5, 1.0], [0.5, 0.5, 0.5, 1.0, 0.5, 1.0]],
+            3: [[1.0, 0.5, 0.5, 1.0], [0.5, 0.5, 1.0, 1.0]],
+            6: [[1.0, 0.5, 0.5, 0.5, 0.5], [1.0, 0.5, 1.5]],
+            2: [[0.5, 0.5, 1.0], [0.5, 0.5, 0.5, 0.5]],
+        }[style['meter'][0]]
+        track = [
+            ['set_tempo', 0, int(60e6 / style['bpm'])],
+            ['time_signature', 0, style['meter'][0], int(math.log2(style['meter'][1])), 24, 8],
+            ['patch_change', 0, 0, 74],
+        ]
+        phrases = style['phrases']
+        for b in range(2):
+            phrase = phrases[b % len(phrases)]
+            rhythm = rhythms_by_meter[b % len(rhythms_by_meter)]
+            t = b * bar
+            for k, duration in enumerate(rhythm):
+                degree = phrase[k % len(phrase)]
+                pitch = style['root'] + style['scale'][degree % 7] + 12 * (degree // 7)
+                track.append(['note', round(t * ppq), round(duration * ppq), 0, pitch, 85])
+                t += duration
+        return [ppq, track], 2 * bar
+
+    archetype = choose_seed_archetype(style, index=index)
+    notes = build_archetype_primer_notes(style, archetype)
+    return primer_from_note_list(notes, style, bars=2)
+
+
+def hook_opening_signature(core_notes, style):
+    """Compact rhythmic + intervallic fingerprint of the opening 2 bars to maximize cross-batch variety."""
+    if not core_notes:
+        return (0, (), ())
+    lead = sorted(core_notes, key=lambda x: x['start'])[:5]
+    start_deg = (lead[0]['pitch'] - style['root']) % 12
+    high_oct = 1 if lead[0]['pitch'] >= style['root'] + 10 else 0
+    rhy = tuple(round(n['duration'] * 4) for n in lead[:4])
+    ivs = tuple(max(-7, min(7, b['pitch'] - a['pitch'])) for a, b in zip(lead[:3], lead[1:4]))
+    return (start_deg + 12 * high_oct, rhy, ivs)
 
 
 def make_b_section_primer(style):
@@ -133,16 +296,16 @@ def serialize_note(n, ppq=480):
     return out
 
 
-def sample_continuation(model, generate_fn, tokens, prompt_beats, max_events, seed, progress_cb=None):
+def sample_continuation(model, generate_fn, tokens, prompt_beats, max_events, seed, progress_cb=None, temp=0.92, top_k=24):
     sequences = list(tokens)
     with torch.inference_mode():
         for seq in generate_fn(
             np.asarray(tokens, dtype=np.int64),
             batch_size=1,
             max_len=len(tokens) + max_events,
-            temp=0.90,
-            top_p=0.93,
-            top_k=22,
+            temp=temp,
+            top_p=0.94,
+            top_k=top_k,
             disable_patch_change=True,
             disable_control_change=True,
             disable_channels=list(range(1, 16)),
@@ -189,6 +352,7 @@ def main():
 
     missing = []
     audit = []
+    used_hook_sigs = []
     selected = [(i, p) for i, p in enumerate(cfg['prompts']) if not args.case or p['theme'] == args.case]
     report(0, len(selected))
 
@@ -204,13 +368,17 @@ def main():
         style = copy.deepcopy(p)
         style.update(
             id=f'r{int(r)}-{prefix}-{p["theme"]}',
+            round=r,
+            seedHint=int(cfg.get('seedBase', 0)) % 97,
             source='dizzy-heritage' if is_heritage else 'skytnt',
             pitchSpan=20,
             expressiveSampler=True,
         )
+        chosen_arch = choose_seed_archetype(style, index=index)
+        style['seedArchetype'] = chosen_arch
         bar = style['meter'][0] * 4.0 / style['meter'][1]
         primer_file = p.get('primerFile') or cfg.get('primerFile')
-        score, prompt_beats = imported_primer(out / primer_file, style) if primer_file else make_primer(style)
+        score, prompt_beats = imported_primer(out / primer_file, style) if primer_file else make_primer(style, index=index)
         tokens = model.tokenizer.tokenize(score)[:-1]
         generate_fn = sampler(model, style)
 
@@ -231,19 +399,24 @@ def main():
                 ev_cnt = t_rec.get('generatedEvents', 56)
             else:
                 print('Generating short 4-bar hook', ident, 'attempt', attempt + 1, flush=True)
-                # Only 48..64 events needed for a concise, focused 4-bar core + 4-bar B candidate!
-                max_ev = 52 if is_heritage else 68
+                # Only 48..76 events needed for a concise, focused 4-bar core + 4-bar B candidate!
+                max_ev = 56 if is_heritage else (80 if chosen_arch == 'baroque_motor_16th' else 68)
+                cur_temp = round(0.88 + 0.014 * (attempt % 10), 3)
+                cur_topk = 22 + (attempt % 5) * 2
                 cont_notes, full_score, ev_cnt = sample_continuation(
                     model, generate_fn, tokens, prompt_beats, max_ev, seed,
                     progress_cb=lambda ev: report(completed, len(selected), item=p['title'], activity='Продолжение MIDI', attempt=attempt + 1, events=ev),
+                    temp=cur_temp,
+                    top_k=cur_topk,
                 )
                 trial_path.with_suffix('.mid').write_bytes(MIDI.score2midi(full_score))
                 trial_path.write_text(json.dumps(dict(seed=seed, rawContinuation=cont_notes, generatedEvents=ev_cnt), indent=2), encoding='utf8')
 
             total_events += ev_cnt
             if is_heritage and style.get('primerNotes'):
-                # 2-bar transformed Dizzy DNA hook + 2-bar SkyTNT answer = crisp 4-bar core!
-                hook_2b = [dict(n, channel=0) for n in style['primerNotes'] if n['start'] < 2 * bar]
+                # 2-bar transformed ZX heritage hook + 2-bar SkyTNT answer = crisp 4-bar core!
+                mutated_p = mutate_heritage_notes(style['primerNotes'], style, mode=style.get('seedMutation', 'none'))
+                hook_2b = [dict(n, channel=0) for n in mutated_p if n['start'] < 2 * bar]
                 ans_2b = [dict(n, start=n['start'] + 2 * bar, channel=0) for n in cont_notes if 0 <= n['start'] < 2 * bar]
                 core_a = clean_short_phrase(hook_2b + ans_2b, style, bars=4)
                 rem_b = [dict(n, start=n['start'] - 2 * bar, channel=0) for n in cont_notes if 2 * bar <= n['start'] < 6 * bar]
@@ -275,8 +448,20 @@ def main():
             continue
 
         if candidates_a:
-            candidates_a.sort(key=lambda x: x[0], reverse=True)
+            def diversity_adjusted_score(entry):
+                sc, sd, ca, eva, _ = entry
+                sig = hook_opening_signature(ca, style)
+                pen = 0.0
+                for prev_sig in used_hook_sigs:
+                    if sig[1] == prev_sig[1]:
+                        pen += 2.2  # Same opening rhythm cell
+                    if sig[0] == prev_sig[0] and sig[2][:2] == prev_sig[2][:2]:
+                        pen += 2.8  # Same start degree + opening interval gesture
+                return sc - pen
+
+            candidates_a.sort(key=diversity_adjusted_score, reverse=True)
             best_score, chosen_seed, core_a, best_eval, chosen_trial_path = candidates_a[0]
+            used_hook_sigs.append(hook_opening_signature(core_a, style))
         else:
             chosen_seed = cfg['seedBase'] + index * 100
             core_a = clean_short_phrase([dict(n, channel=0) for n in (style.get('primerNotes') or [])], style, bars=4)
@@ -360,6 +545,8 @@ def main():
             result['lineage'] = p['lineage']
         if p.get('featureMode'):
             result['featureMode'] = p['featureMode']
+        result['instrumentProfile'] = piece.get('instrumentProfile', style_out.get('instrumentProfile', 'classic_reed_flute'))
+        result['seedArchetype'] = style_out.get('seedArchetype', chosen_arch)
 
         (dest / (ident + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         if chosen_trial_path.with_suffix('.mid').exists():

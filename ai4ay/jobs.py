@@ -4,6 +4,9 @@ from .storage import AppError,atomic_json,read_json,digest,now
 from .processes import ManagedProcess
 from .templates import Templates,new_style,midi_bytes
 
+VALID_INSTRUMENT_PROFILES={'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth'}
+VALID_SEED_ARCHETYPES={'auto_diverse','fanfare_leap','lyrical_cantilena','baroque_motor_16th','descending_sequence','syncopated_riff','pendulum_pedal_hook','dorian_folk_turn','anacrusis_hornpipe','compound_jig_6_8','pastoral_siciliana_6_8','courtly_waltz_3_4','from_template'}
+
 class Jobs:
     def __init__(self,root,library,start_worker=True):
         self.root=Path(root);self.library=library;self.directory=library.data/'jobs';self.directory.mkdir(exist_ok=True)
@@ -45,8 +48,12 @@ class Jobs:
             except Exception:raise AppError(400,'Повреждённые MIDI-данные')
             if not 14<=len(primer)<=65536 or primer[:4]!=b'MThd' or int.from_bytes(primer[12:14],'big')&0x8000:raise AppError(400,'Нужен обычный MIDI (до 64 КБ, с метрической сеткой)')
         key=request.get('key');meter=request.get('meter')
+        inst_prof=request.get('instrumentProfile')
+        seed_arch=request.get('seedArchetype')
         if key and (not isinstance(key,str) or not re.fullmatch(r'(?:[0-9]|1[01]):(?:major|minor)',key)):raise AppError(400,'Некорректная тональность')
         if meter and meter not in ['4/4','3/4','6/8','2/4']:raise AppError(400,'Некорректный размер')
+        if inst_prof and inst_prof not in VALID_INSTRUMENT_PROFILES:raise AppError(400,'Некорректный профиль инструментов')
+        if seed_arch and seed_arch not in VALID_SEED_ARCHETYPES:raise AppError(400,'Некорректный тип зачина')
         if model=='heritage' and preset in ['custom','all']:
             heritage_items=copy.deepcopy(read_json(self.root/'presets/dizzy_heritage.json')['themes'])
             if preset=='all':selected=heritage_items
@@ -88,6 +95,8 @@ class Jobs:
                     pc,mode=key.split(':');pc=int(pc);label=['C','C#','D','Eb','E','F','F#','G','Ab','A','Bb','B'][pc]+' '+mode.title()
                     item.update(root=60+pc,key=label,keyscale=label,scale=[0,2,4,5,7,9,11] if mode=='major' else [0,2,3,5,7,8,10])
                 if meter:item['meter']=[int(n) for n in meter.split('/')]
+                if inst_prof and (inst_prof!='auto_diverse' or not item.get('instrumentProfile')):item['instrumentProfile']=inst_prof
+                if seed_arch and (seed_arch!='auto_diverse' or not item.get('seedArchetype')):item['seedArchetype']=seed_arch
                 if preset!='custom' and request.get('prompt','').strip():
                     if len(selected)>1:raise AppError(400,'Свободный текст задаётся для одной темы')
                     item['captions']=[request['prompt'].strip()[:3000]]

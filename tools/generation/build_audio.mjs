@@ -14,20 +14,32 @@ const INSTRUMENTS={
  lead_bright:{env:[13,14,13,13,12,12],sustain:12,release:2,vibDelay:6,vibDepth:.18,vibSpeed:.74,detune:0},
  lead_pluck:{env:[14,13,12,12,11,11,10,10,9],sustain:9,release:1,vibDelay:8,vibDepth:.09,vibSpeed:.64,detune:0},
  lead_blip:{env:[15,14,13,13,12,12],sustain:12,release:2,vibDelay:6,vibDepth:.17,vibSpeed:.72,detune:0},
+ lead_celesta:{env:[15,13,11,9,8,7,6,5,4,4],sustain:3,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
+ lead_baritone_cello:{env:[9,12,14,14,13,13,12],sustain:12,release:2,vibDelay:5,vibDepth:.16,vibSpeed:.58,detune:0},
+ lead_baritone_double:{env:[9,11,12,11,10,10,9],sustain:9,release:2,vibDelay:5,vibDepth:.14,vibSpeed:.56,detune:.12},
+ lead_harpsichord:{env:[15,13,11,10,9,8,7,6,5],sustain:4,release:1,chiffNoise:6,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
+ lead_bowed_swell:{env:[4,7,10,12,13,14,14,13],sustain:12,release:3,tremolo:[0,-1,-2,-1],vibDelay:4,vibDepth:.23,vibSpeed:.67,detune:0},
+ lead_razor_synth:{env:[15,15,14,14,13,13],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
  lead_echo:{env:[9,8,8,7,7,6,6],sustain:6,release:1,vibDelay:7,vibDepth:.10,vibSpeed:.68,detune:0},
+ lead_echo_crystal:{env:[10,8,7,6,5,4,3],sustain:2,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  lead_detuned_double:{env:[10,11,11,10,10,9,9],sustain:9,release:2,vibDelay:5,vibDepth:.14,vibSpeed:.65,detune:.11},
  lead_chorus:{env:[12,13,13,12,12,11],sustain:11,release:2,vibDelay:4,vibDepth:.19,vibSpeed:.66,detune:.06},
  counter_lute:{env:[10,10,9,9,8,8,7,7],sustain:7,release:1,vibDelay:8,vibDepth:.07,vibSpeed:.63,detune:-.04},
+ counter_harp:{env:[11,9,8,7,6,5,4,3],sustain:3,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
+ counter_harpsichord:{env:[12,10,9,8,7,6,5,4],sustain:3,release:1,chiffNoise:5,vibDelay:99,vibDepth:0,vibSpeed:0,detune:-.03},
+ counter_swell_pad:{env:[3,5,7,9,9,8,8],sustain:8,release:3,vibDelay:5,vibDepth:.14,vibSpeed:.62,detune:-.05},
  counter_flute:{env:[8,10,10,9,9,8,8],sustain:8,release:2,vibDelay:6,vibDepth:.13,vibSpeed:.68,detune:-.03},
  duet_third:{env:[7,8,9,8,8,7,7],sustain:7,release:2,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  arp_gentle:{env:[9,8,8,7,7,6,6,5],sustain:5,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  arp_harpsichord:{env:[11,10,9,9,8,8,7,7,6],sustain:6,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  arp_shimmer:{env:[10,10,9,8,8,7,6,6,5],sustain:5,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
+ bass_pizzicato:{env:[12,11,10,8,7,6,5],sustain:4,release:1,gateEnd:3,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_gentle_bounce:{env:[11,10,10,9,9,8,8],sustain:8,release:1,gateEnd:4,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_soft_walk:{env:[10,10,10,9,9,8,8],sustain:8,release:1,vibDelay:12,vibDepth:.05,vibSpeed:.52,detune:0},
  bass_pedal:{env:[9,10,10,10,9,9,9],sustain:9,release:2,vibDelay:10,vibDepth:.05,vibSpeed:.48,detune:0},
  bass_bouncy:{env:[13,13,12,12,11,11,10,10,9],sustain:9,release:1,gateEnd:5,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_warm:{env:[12,12,12,11,11,10,10,9],sustain:9,release:1,vibDelay:10,vibDepth:.06,vibSpeed:.55,detune:0},
+ bass_hw_saw:{useHwEnv:true,envShape:12,hwFrames:7,tailEnv:[9,8,8,7,7,6],sustain:6,release:1,gateEnd:4,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_env:{useHwEnv:true,envShape:12,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0}
 };
 
@@ -167,13 +179,16 @@ for(const file of sourceFiles){
        vibActiveFrames++;
       }
      }
-     if(inst.useHwEnv&&!frameHwEnvUsed){
+     const useHwNow=inst.useHwEnv&&!frameHwEnvUsed&&(inst.hwFrames===undefined||age<inst.hwFrames);
+     if(useHwNow){
       frameHwEnvUsed=true;envActiveFrames++;
       const shape=n.envShape||inst.envShape||12;
       const freq=pitchToFreq(exactPitch);
       const envDiv=(shape===10||shape===14)?512:256;
       const envPeriod=Math.max(2,Math.min(65535,Math.round(clock/(envDiv*freq))));
-      const tonePeriod=Math.max(1,Math.min(4095,Math.round(clock/(16*freq*2))));
+      // Phase-lock tone generator to exact integer multiple of hardware envelope period to eliminate tuning drift
+      const toneMult=(shape===10||shape===14)?32:16;
+      const tonePeriod=Math.max(1,Math.min(4095,envPeriod*(toneMult/2)));
       registers[b+11]=envPeriod&255;registers[b+12]=(envPeriod>>8)&255;
       if(age===0||activeEnvShape!==shape){registers[b+13]=shape;activeEnvShape=shape;}
       registers[b+c*2]=tonePeriod&255;registers[b+c*2+1]=tonePeriod>>8;
@@ -181,9 +196,13 @@ for(const file of sourceFiles){
       registers[b+7]&=~(1<<c);
       displayNote=n.pitch;
      }else{
-      const envArr=inst.env||[12];
-      let volume=age<envArr.length?envArr[age]:(inst.sustain??9);
-      const velScale=Math.max(.38,Math.min(1.14,Math.sqrt((n.velocity||85)/88)));
+      const envArr=inst.useHwEnv?(inst.tailEnv||[8,7,6]):(inst.env||[12]);
+      const envAge=inst.useHwEnv?Math.max(0,age-(inst.hwFrames||0)):age;
+      let volume=envAge<envArr.length?envArr[envAge]:(inst.sustain??9);
+      if(Array.isArray(inst.tremolo)&&envAge>=envArr.length){
+       volume+=inst.tremolo[(envAge-envArr.length)%inst.tremolo.length];
+      }
+      const velScale=Math.max(.38,Math.min(1.16,Math.sqrt((n.velocity||85)/88)));
       volume=Math.round(volume*velScale);
       if(inst.gateEnd!==undefined&&left===1&&n.end-n.start>=4)volume=Math.min(volume,inst.gateEnd);
       else if(left<=inst.release&&n.end-n.start>=5)volume=Math.max(2,volume-(inst.release-left+1)*2);
@@ -191,7 +210,14 @@ for(const file of sourceFiles){
       const period=pitchToPeriod(exactPitch);
       registers[b+c*2]=period&255;registers[b+c*2+1]=period>>8;
       registers[b+8+c]=Math.max(0,Math.min(15,volume));
-      if(volume>0)registers[b+7]&=~(1<<c);
+      if(volume>0){
+       registers[b+7]&=~(1<<c);
+       if(age===0&&inst.chiffNoise!==undefined&&(registers[b+7]&0x38)===0x38){
+        registers[b+6]=inst.chiffNoise&31;
+        registers[b+7]&=~(8<<c);
+        noiseFrames++;
+       }
+      }
       displayNote=n.pitch;
      }
     }
@@ -226,7 +252,7 @@ for(const file of sourceFiles){
  if(raw.originalAudio){record.files.original=raw.id+'-original.wav';await copyFile(resolve(input,raw.originalAudio),resolve(dest,record.files.original));}
  if(raw.transcription)record.transcription=raw.transcription;
  if(raw.cadenceEdits!==undefined)record.cadenceEdits=raw.cadenceEdits;
- for(const key of ['round','preferredRenderer','originalDuration','variantLabel','promptCaption','seedPromptFile','seedPromptSha256','adaptationStatus','arrangementKind','trackerEngine','formSummary','lineage','featureMode'])if(raw[key]!==undefined)record[key]=raw[key];
+ for(const key of ['round','preferredRenderer','originalDuration','variantLabel','promptCaption','seedPromptFile','seedPromptSha256','adaptationStatus','arrangementKind','trackerEngine','formSummary','lineage','featureMode','instrumentProfile','seedArchetype'])if(raw[key]!==undefined)record[key]=raw[key];
  catalog.push(record);console.log(raw.id,record.duration.toFixed(1)+'s',loopFrame?`(loop@${record.loopStart}s)`:'','notes='+notes.length,'voices='+stats.voiceOccupancy.join('/'),'arp='+arpActiveFrames,'vib='+vibActiveFrames,'noise='+noiseFrames);
 }
 const order=['ace-seed-wicket','ace-seed-ferry','ace-seed-abbey','ace-seed-parade','ace-seed-stair','seed-wicket','seed-ferry','seed-abbey','seed-parade','seed-stair','garden','chess','jig','queen','oldwall','train'];

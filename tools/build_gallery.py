@@ -20,13 +20,55 @@ EXCLUDED_CAVEATS = {
     'r105-heritage-harmony-tapestry-lute-air-1',
 }
 
-# Cap Round 107 additions to 5 distinct non-duplicate themes covering 5 new macrostructures and 5 keys
-R107_SELECTED_FINALISTS = {
-    'r107-sky-bari-velvet-masquerade-1',   # C Major, 115, whittaker_baritone_bell_swap (-12st baritone + crystal bells)
-    'r107-sky-lay-frostfire-cavern-1',     # G Minor, 115, bubble_layer_passacaglia (1->2->3ch progressive build)
-    'r107-sky-arch-emerald-causeway-1',    # G Major, 120, dizzy_y_palindrome_arch (symmetrical arch journey)
-    'r107-sky-esc-clockwork-bazaar-1',     # A Minor, 120, solomon_chorus_escalator (0 -> +2 -> +4 st chorus ratchet)
-    'r107-sky-ovt-amber-bastion-1',        # E Minor, 115, seymour_overture_loop (one-shot overture + game loop)
+# Keep 8 of the highest-rated, most structurally/tonally/metrically diverse classics from Rounds 101-107 (zero duplicate seeds!)
+CLASSIC_CURATED_FINALISTS = {
+    'r107-sky-bari-velvet-masquerade-1',        # 5★ · C Major · 115 4/4 · whittaker_baritone_bell_swap
+    'r107-sky-suite-phantom-galleon-1',         # 5★ · D Minor · 120 4/4 · hubbard_adventure_suite
+    'r107-sky-esc-clockwork-bazaar-1',          # 5★ · A Minor · 120 4/4 · solomon_chorus_escalator
+    'r107-sky-arch-emerald-causeway-1',         # 5★ · G Major · 120 4/4 · dizzy_y_palindrome_arch
+    'r107-heritage-ovt-gaslight-promenade-1',   # 5★ · F Major · 115 4/4 · seymour_overture_loop
+    'r106-heritage-synergy-oak-hollow-pastoral-1',  # 5★ · E Minor · 115 4/4 · dizzy6_stepping_sequence
+    'r106-heritage-synergy-witchwood-bridge-1', # 4★ · D Minor · 125 6/8 · dizzy8_paired_squares (minor folk jig)
+    'r104-heritage-cloud-castle-minuet-1',      # 4★ · Eb Major · 107 3/4 · seymour_ternary_ballad (courtly minuet)
+}
+
+ENSEMBLE_MAP = {
+    'classic_reed_flute': (
+        'Flute & lute',
+        'Singing flute & lute (C4–G5)',
+        'Флейта и лютня',
+        'Певучая флейта и лютня (C4–G5)',
+    ),
+    'music_box_celesta': (
+        'Celesta +1 oct',
+        'Music-box celesta & harp (+1 oct, C5–C6)',
+        'Челеста +1 окт.',
+        'Музыкальная шкатулка и арфа (+1 окт., C5–C6)',
+    ),
+    'baritone_cello_duet': (
+        'Baritone cello −1 oct',
+        'Baritone cello (−1 oct, D3–F#4) + high bell descant',
+        'Виолончель −1 окт.',
+        'Баритон-виолончель (−1 окт.) + высокий дискант',
+    ),
+    'harpsichord_consort': (
+        "Harpsichord 8'+4'",
+        "Baroque plucked harpsichord 8'+4' (chiff attack, no drums)",
+        "Клавесин 8'+4'",
+        "Барочный щипковый клавесин 8'+4' (без ударных)",
+    ),
+    'bowed_swell_echo': (
+        'Bowed swell & echo',
+        'Bowed strings fade-in swell, 50 Hz tremolo & lush echo',
+        'Смычковый swell',
+        'Смычковый fade-in, тремоло 50 Гц и глубокое эхо',
+    ),
+    'demoscene_saw_synth': (
+        'R13 sawtooth synth',
+        'Demoscene R13 analog sawtooth synth bass + razor lead',
+        'Пила-бас R13',
+        'Демосцена · аналоговый пила-бас R13 + острый лид',
+    ),
 }
 
 MACRO_GENERIC_MAP = {
@@ -74,6 +116,18 @@ ENGLISH_TITLES = {
     'clockwork-bazaar': 'Clockmaker Bazaar',
     'frostfire-cavern': 'Frostfire Cavern',
     'velvet-masquerade': 'Velvet Palace Masquerade',
+    'starlight-musicbox': 'Observatory Music Box',
+    'cathedral-harpsichord': 'Abbey Harpsichord Consort',
+    'sunken-cello-elegy': 'Subterranean River Elegy',
+    'cyber-citadel-drive': 'Iron Mechanism Citadel',
+    'misty-fjord-ballad': 'Misty Fjord Beacon',
+    'highland-falcon-jig': 'Heather Hills Falconry Jig',
+    'celesta-crystal-carousel': 'Crystal Fairground Carousel',
+    'harpsi-velvet-invention': 'Hall of Mirrors Invention',
+    'cello-lantern-harbour': 'Lantern Harbour Nocturne',
+    'saw-starfighter-gate': 'Orbital Cruiser Gate',
+    'swell-meadow-pastoral': 'Evening Wind Over the Moor',
+    'flute-corsair-sprint': 'Harbour Rooftop Chase',
 }
 
 
@@ -152,22 +206,38 @@ def sanitize_ru_text(text):
     return s
 
 
-def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode):
-    genre = '6/8 British folk jig' if meter == '6/8' else ('3/4 courtly minuet' if meter == '3/4' else '4/4 British adventure tune')
+def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode, inst_prof='classic_reed_flute'):
+    if meter == '6/8':
+        genre = '6/8 pastoral siciliana' if inst_prof == 'bowed_swell_echo' else '6/8 British folk jig'
+    elif meter == '3/4':
+        genre = '3/4 music-box waltz' if inst_prof == 'music_box_celesta' else '3/4 courtly minuet'
+    elif float(bpm) >= 135:
+        genre = 'Brisk 4/4 arcade chiptune'
+    elif float(bpm) <= 101:
+        genre = 'Atmospheric 4/4 nocturnal ballad'
+    else:
+        genre = '4/4 British adventure tune'
+
     origin = 'Transformed 1980s ZX Spectrum motivic seed answered by SkyTNT' if source_kind == 'zx-heritage' else 'Four-bar symbolic MIDI hook generated by SkyTNT'
-    if feat_mode == 'synergy':
+    prof_tex = {
+        'music_box_celesta': 'Voiced +1 octave higher in crystalline celesta bells (C5–C6) over airy harp waves and plucked pizzicato bass without heavy drums.',
+        'baritone_cello_duet': 'Full register inversion: warm baritone cello lead (−1 octave, D3–F#4) singing beneath a shimmering high bell descant (B4–B5) and octave flute climax.',
+        'harpsichord_consort': "Two-manual baroque harpsichord consort (8'+4' octave coupler) with 20 ms plectrum chiff transients, crisp mordents, and drumless continuo bass.",
+        'bowed_swell_echo': 'Slow fade-in bowed strings envelope with 50 Hz amplitude tremolo, 4-frame portamento glides, breathing pad harmony, and lush 2-tap delay echo.',
+        'demoscene_saw_synth': 'Driven by phase-locked R13 hardware-envelope analog sawtooth synth bass, chiff-attack razor synth lead, detuned climax chorus, and 3-frame ZX drums.',
+    }.get(inst_prof)
+
+    if prof_tex:
+        tex = prof_tex
+    elif feat_mode == 'synergy':
         tex = 'Arranged with chamber opening drop, hornpipe dotted groove, single-channel tracker delay echo, 50 Hz pitch slides, detuned dual-channel chorus on climax, and 3-frame ZX drums.'
-    elif feat_mode == 'chipfx':
-        tex = 'Features single-channel decaying delay echo inside Channel A rests, 50 Hz portamento glides, Vortex octave-blip attacks, detuned unison climax, and 3-frame ZX drums.'
-    elif feat_mode == 'groove':
-        tex = 'Driven by dotted hornpipe snaps (0.75 + 0.25), cross-barline syncopations, 16th-note pickups, and interlocked off-beat bass and lute accompaniment.'
     else:
         tex = 'Three-channel contrapuntal AY arrangement with rhymed 8-bar periods, Whittaker-style thirds duet, gentle walking bass, and seamless loop turnaround.'
     form_phrase = (form_en[0].lower() + form_en[1:]) if form_en else 'looped macrostructure'
     return f'{genre} in {key} at {bpm} BPM. {origin}, expanded via {form_phrase}. {tex}'
 
 
-def select_finalists(manifest, feedback, max_round=107, data_dir=None):
+def select_finalists(manifest, feedback, max_round=108, data_dir=None):
     fb_tracks = feedback.get('tracks', {})
     picked = []
     for t in manifest.get('tracks', []):
@@ -175,15 +245,16 @@ def select_finalists(manifest, feedback, max_round=107, data_dir=None):
         rnd_str = str(t.get('round', ''))
         if not rnd_str.isdigit() or not (101 <= int(rnd_str) <= max_round):
             continue
+        rnd_num = int(rnd_str)
         if tid in EXCLUDED_CAVEATS:
             continue
-        if int(rnd_str) == 107 and tid not in R107_SELECTED_FINALISTS:
+        if rnd_num <= 107 and tid not in CLASSIC_CURATED_FINALISTS:
             continue
         rev = fb_tracks.get(tid, {})
         rating = int(rev.get('rating') or 0)
         decision = rev.get('decision', '')
         if rating >= 4 and decision in ('keep', ''):
-            picked.append((rating, decision == 'keep', int(rnd_str), tid, t, rev))
+            picked.append((rating, decision == 'keep', rnd_num, tid, t, rev))
     picked.sort(key=lambda x: (-x[0], -int(x[1]), -x[2], x[3]))
     if data_dir is not None and len(picked) > 2:
         picked = interleave_for_variety(picked, data_dir)
@@ -191,7 +262,7 @@ def select_finalists(manifest, feedback, max_round=107, data_dir=None):
 
 
 def interleave_for_variety(picked, data_dir):
-    """Deterministically interleave finalists for maximal track-to-track contrast in theme, meter, tempo, key, source, and form."""
+    """Deterministically interleave finalists for maximal track-to-track contrast in ensemble, octave, theme, meter, tempo, key, and form."""
     enriched = []
     for item in picked:
         rating, is_keep, rnd, tid, t, rev = item
@@ -203,43 +274,50 @@ def interleave_for_variety(picked, data_dir):
         meter = f'{meter_arr[0]}/{meter_arr[1]}' if isinstance(meter_arr, list) else str(meter_arr)
         bpm = float(st.get('exactBpm') or st.get('bpm') or t.get('bpm') or 115)
         form = st.get('form') or 'default'
+        prof = gen.get('instrumentProfile') or st.get('instrumentProfile') or 'classic_reed_flute'
         slug = extract_theme_slug(tid)
         src = t.get('source', '')
-        enriched.append(dict(item=item, rating=rating, rnd=rnd, tid=tid, slug=slug, key=key, mode=mode, meter=meter, bpm=bpm, form=form, src=src))
+        enriched.append(dict(item=item, rating=rating, rnd=rnd, tid=tid, slug=slug, key=key, mode=mode, meter=meter, bpm=bpm, form=form, prof=prof, src=src))
 
-    # Start with a distinctive 5-star track that has progressive 1->2->3 channel staging
+    # Open with a striking 5-star non-flute ensemble track (e.g. R13 sawtooth synth or baroque harpsichord passacaglia)
     remaining = list(enriched)
-    remaining.sort(key=lambda e: (-e['rating'], 0 if e['form'] == 'bubble_layer_passacaglia' else 1, e['tid']))
+    remaining.sort(key=lambda e: (-e['rating'], 0 if e['prof'] == 'demoscene_saw_synth' and e['bpm'] >= 145 else 1, e['tid']))
     ordered = [remaining.pop(0)]
 
     while remaining:
+        # Boost whichever bucket (classic_reed_flute vs specialized ensembles) has more remaining items so they alternate 1:1 across all 20 tracks!
+        rem_flute = sum(1 for r in remaining if r['prof'] == 'classic_reed_flute')
+        rem_other = len(remaining) - rem_flute
+
         def score_candidate(cand):
-            # Mild preference for 5-star picks early/mid list while prioritizing strong contrast against recent neighbors
-            s = cand['rating'] * 1.6
-            # Encourage non-4/4 meters and brisk tempos to distribute evenly throughout the playlist
+            s = cand['rating'] * 1.4
+            if cand['prof'] == 'classic_reed_flute' and rem_flute > rem_other:
+                s += 3.0
+            elif cand['prof'] != 'classic_reed_flute' and rem_other > rem_flute:
+                s += 3.0
             if cand['meter'] != '4/4':
-                s += 2.2
-            if cand['bpm'] >= 135 or cand['bpm'] <= 108:
-                s += 1.2
+                s += 1.5
             for dist, prev in enumerate(reversed(ordered[-8:]), start=1):
                 if cand['slug'] == prev['slug']:
                     s -= 40.0 / dist
+                if dist == 1 and cand['prof'] == prev['prof']:
+                    s -= 25.0
+                elif dist <= 4 and cand['prof'] == prev['prof'] and cand['prof'] != 'classic_reed_flute':
+                    s -= 9.0 / dist
                 if dist <= 3:
                     w = {1: 1.0, 2: 0.45, 3: 0.2}[dist]
                     if cand['key'] == prev['key']:
-                        s -= 9.0 * w
+                        s -= 11.0 * w
                     if cand['mode'] == prev['mode']:
                         s -= 3.5 * w
                     if cand['form'] == prev['form']:
                         s -= 7.5 * w
                     if cand['src'] == prev['src']:
-                        s -= 4.2 * w
-                    if cand['rnd'] == prev['rnd']:
-                        s -= 3.2 * w
-                    if abs(cand['bpm'] - prev['bpm']) < 3.0 and cand['meter'] == prev['meter']:
-                        s -= 4.0 * w
+                        s -= 3.5 * w
+                    if abs(cand['bpm'] - prev['bpm']) < 4.0 and cand['meter'] == prev['meter']:
+                        s -= 4.5 * w
                     if cand['meter'] != prev['meter'] and dist == 1:
-                        s += 2.5
+                        s += 2.2
             return (round(s, 4), cand['rating'], cand['tid'])
 
         best = max(remaining, key=score_candidate)
@@ -650,8 +728,8 @@ footer {
     <div>
       <h1 data-en="Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures"
           data-ru="Трёхканальная музыка для ZX Spectrum (AY-3-8910) из коротких нейросетевых хуков и механических игровых макроструктур">Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures</h1>
-      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), filters them for rhythmic profile and voice-leading, and expands them into 80–125 second seamlessly looped 3-channel compositions compiled to 50 Hz YM6 hardware register streams and rendered via cycle-accurate Ayumi emulation."
-         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки (SkyTNT и трансформированные мотивные зерна по канонам классических игр ZX Spectrum 1980-х), отбирает лучшие по ритму и голосоведению, а затем механически разворачивает их в зацикленные 80–125-секундные трёхканальные пьесы с потоком регистров YM6 (50 Гц) и точным рендером чипа через эмулятор Ayumi.">AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), filters them for rhythmic profile and voice-leading, and expands them into 80–125 second seamlessly looped 3-channel compositions compiled to 50 Hz YM6 hardware register streams and rendered via cycle-accurate Ayumi emulation.</p>
+      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 74–143 second seamlessly looped macrostructures, and voices them across six distinct 3-channel AY-3-8910 ensembles (50 Hz YM6 register streams rendered via cycle-accurate Ayumi emulation)."
+         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки по 11 мелодическим архетипам (SkyTNT и трансформированные мотивные зёрна по канонам классических игр ZX Spectrum 1980-х), разворачивает их в зацикленные 74–143-секундные формы и озвучивает шестью контрастными 3-канальными ансамблями чипа AY-3-8910 (регистры YM6 50 Гц, эмулятор Ayumi).">AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 74–143 second seamlessly looped macrostructures, and voices them across six distinct 3-channel AY-3-8910 ensembles (50 Hz YM6 register streams rendered via cycle-accurate Ayumi emulation).</p>
     </div>
     <div class="metrics-strip">
       <div>
@@ -659,8 +737,8 @@ footer {
         <span class="metric-lbl" data-en="Curated finalists (MP3 · YM6 · MIDI)" data-ru="Отобранных финалистов (MP3 · YM6 · MIDI)">Curated finalists (MP3 · YM6 · MIDI)</span>
       </div>
       <div>
-        <span class="metric-val">80–125 sec</span>
-        <span class="metric-lbl" data-en="Full game-length looped macrostructures" data-ru="Полноразмерные игровые формы с бесшовной петлёй">Full game-length looped macrostructures</span>
+        <span class="metric-val">6 AY ensembles</span>
+        <span class="metric-lbl" data-en="Celesta · Baritone cello · Harpsichord · R13 saw" data-ru="Челеста · Виолончель · Клавесин · Пила R13">Celesta · Baritone cello · Harpsichord · R13 saw</span>
       </div>
       <div>
         <span class="metric-val">1.7734 MHz · 50 Hz</span>
@@ -749,18 +827,18 @@ footer {
       </div>
 
       <div class="doc-block">
-        <h3 data-en="2. 50 Hz 3-channel tracker engine &amp; Synergy chip techniques" data-ru="2. Трёхканальный трекерный синтез 50 Гц и движок Synergy">2. 50 Hz 3-channel tracker engine &amp; Synergy chip techniques</h3>
-        <p data-en="AY-3-8910 has only three square-wave tone generators and one shared noise generator. Continuous 50 Hz chord arpeggios quickly cause ear fatigue, while hardware envelope bass (R13) easily overpowers the melody. AI4AY uses authentic Vortex Tracker and ZX demoscene techniques instead:"
-           data-ru="У чипа AY-3-8910 всего три генератора прямоугольного тона и один общий генератор шума. Сплошные 50-герцовые арпеджио быстро утомляют слух, а аппаратная пила баса (регистр R13) забивает мелодию. Вместо них в движке Synergy работают живые приёмы демосцены и Vortex Tracker:">AY-3-8910 has only three square-wave tone generators and one shared noise generator. Continuous 50 Hz chord arpeggios quickly cause ear fatigue, while hardware envelope bass (R13) easily overpowers the melody. AI4AY uses authentic Vortex Tracker and ZX demoscene techniques instead:</p>
+        <h3 data-en="2. Six AY-3-8910 ensembles, octave registers &amp; 50 Hz synthesis" data-ru="2. Шесть ансамблей AY-3-8910, октавные регистры и синтез 50 Гц">2. Six AY-3-8910 ensembles, octave registers &amp; 50 Hz synthesis</h3>
+        <p data-en="AY-3-8910 provides three square-wave tone generators, one shared noise generator, and one 16-bit hardware envelope generator (R11–R13). AI4AY combines octave architecture and 50 Hz Vortex Tracker techniques across six distinct sonic ensembles:"
+           data-ru="Чип AY-3-8910 располагает тремя генераторами меандра, одним общим генератором шума и 16-битной аппаратной огибающей (R11–R13). AI4AY меняет октавную геометрию и 50-герцовые огибающие между шестью контрастными ансамблями:">AY-3-8910 provides three square-wave tone generators, one shared noise generator, and one 16-bit hardware envelope generator (R11–R13). AI4AY combines octave architecture and 50 Hz Vortex Tracker techniques across six distinct sonic ensembles:</p>
         <ul>
-          <li data-en="Hornpipe groove &amp; barline syncopation: crisp dotted snaps (0.75 + 0.25 beat), cross-barline anticipations, 16th-note pickups, and interlocked off-beat accompaniment."
-              data-ru="Пунктирный грув и синкопы: упругий шаг хорнпайпа (0.75 + 0.25 доли), синкопированные опережения через тактовую черту, шестнадцатые затакты и сцепленный оффбит-аккомпанемент.">Hornpipe groove &amp; barline syncopation: crisp dotted snaps (0.75 + 0.25 beat), cross-barline anticipations, 16th-note pickups, and interlocked off-beat accompaniment.</li>
-          <li data-en="Single-channel delay echo: decaying echo taps are woven directly into rests of Channel A, creating the illusion of a 4th delay channel without stealing polyphony."
-              data-ru="Одноканальное трекерное эхо: затухающие повторы вставляются прямо в паузы и хвосты ведущего канала A, создавая иллюзию четвёртого канала с дилеем.">Single-channel delay echo: decaying echo taps are woven directly into rests of Channel A, creating the illusion of a 4th delay channel without stealing polyphony.</li>
-          <li data-en="50 Hz pitch slides, octave-blip attacks &amp; fat detuned unison: portamento glides on ascending leaps, 20 ms +12 st attack transients, and dual-oscillator detuned phase chorus on climax sections."
-              data-ru="Питч-слайды 50 Гц, блип-атаки и detuned-унисон: плавные подъезды на восходящих скачках, 20-мс октавный щелчок атаки и жирный фазовый унисон двух расстроенных каналов на кульминациях.">50 Hz pitch slides, octave-blip attacks &amp; fat detuned unison: portamento glides on ascending leaps, 20 ms +12 st attack transients, and dual-oscillator detuned phase chorus on climax sections.</li>
-          <li data-en="Chamber opening drop &amp; 3-frame ZX drums: tracks open as a delicate 2-voice duet before dropping in bouncy bass and 3-frame pitch-sweep kick/snare multiplexing at bar 5."
-              data-ru="Камерный вход с дропом и 3-кадровые ZX-ударные: первые 3,5 такта звучат прозрачным дуэтом без баса, после чего через басовый затакт и сбивку вступает полный грув с питч-дроп бочкой и снейром.">Chamber opening drop &amp; 3-frame ZX drums: tracks open as a delicate 2-voice duet before dropping in bouncy bass and 3-frame pitch-sweep kick/snare multiplexing at bar 5.</li>
+          <li data-en="Register inversions &amp; celesta bells: +1 octave soprano celesta (C5–C6) over harp and pizzicato bass, or −1 octave baritone cello (D3–F#4) singing beneath a high crystal bell descant (B4–B5)."
+              data-ru="Инверсия регистров и челеста: высокая шкатулка +1 октава (C5–C6) над арфой и пиццикато-басом либо низкий баритон-виолончель −1 октава (D3–F#4) под высоким перезвоном колокольчиков (B4–B5).">Register inversions &amp; celesta bells: +1 octave soprano celesta (C5–C6) over harp and pizzicato bass, or −1 octave baritone cello (D3–F#4) singing beneath a high crystal bell descant (B4–B5).</li>
+          <li data-en="Phase-locked R13 sawtooth &amp; 20 ms plectrum chiff: 7-frame hardware-envelope analog sawtooth synth bass locked to integer tone dividers, and two-manual 8'+4' baroque harpsichord with 20 ms noise-plectrum transients."
+              data-ru="Синхронизированная пила R13 и клавесин 8'+4': 7-кадровый аналоговый синт-бас на аппаратной огибающей R13 без расстройки по частоте и двухмануальный барочный клавесин с 20-мс шумовым щипком плектра.">Phase-locked R13 sawtooth &amp; 20 ms plectrum chiff: 7-frame hardware-envelope analog sawtooth synth bass locked to integer tone dividers, and two-manual 8'+4' baroque harpsichord with 20 ms noise-plectrum transients.</li>
+          <li data-en="Bowed fade-in swell &amp; single-channel delay echo: slow 6-frame string fade-in with 50 Hz tremolo, portamento slides, and decaying echo taps woven directly into rests of Channel A."
+              data-ru="Смычковый fade-in и одноканальное эхо: плавное 6-кадровое раздувание громкости с тремоло 50 Гц, глиссандо и затухающие повторы эха прямо в паузах канала A.">Bowed fade-in swell &amp; single-channel delay echo: slow 6-frame string fade-in with 50 Hz tremolo, portamento slides, and decaying echo taps woven directly into rests of Channel A.</li>
+          <li data-en="Chamber opening drop, detuned chorus &amp; 3-frame ZX drums: 2-voice opening before bass drop, dual-oscillator detuned unison on climax sections, and 3-frame pitch-sweep kick/snare multiplexing."
+              data-ru="Камерный вход, detuned-унисон и 3-кадровые ZX-ударные: дуэтное открытие перед басовым дропом, жирный унисон двух расстроенных каналов на кульминациях и 3-кадровые ударные.">Chamber opening drop, detuned chorus &amp; 3-frame ZX drums: 2-voice opening before bass drop, dual-oscillator detuned unison on climax sections, and 3-frame pitch-sweep kick/snare multiplexing.</li>
         </ul>
       </div>
     </div>
@@ -896,11 +974,12 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
       btn.setAttribute('role', 'listitem');
       btn.setAttribute('aria-current', t.id === currentId ? 'true' : 'false');
       const stars = '★'.repeat(t.rating);
+      const ensShort = lang === 'ru' ? (t.ensembleShortRu || t.ensembleShortEn) : t.ensembleShortEn;
       btn.innerHTML = `
         <span class="row-idx">${String(i + 1).padStart(2, '0')}</span>
         <span>
           <span class="row-title">${escapeHtml(trackTitle(t))}</span>
-          <span class="row-sub">${escapeHtml(sourceLabel(t))} · ${escapeHtml(t.key)} · ${t.bpm} BPM · ${escapeHtml(t.meter)}</span>
+          <span class="row-sub">${escapeHtml(ensShort)} · ${escapeHtml(t.key)} · ${t.bpm} BPM · ${escapeHtml(t.meter)}</span>
         </span>
         <span class="row-meta"><span class="row-score">${stars}</span> · ${fmtTime(t.duration)}</span>
       `;
@@ -925,7 +1004,9 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
     document.getElementById('stage-brief').textContent = trackBrief(t);
 
     const formLabel = lang === 'ru' ? (t.formLabelRu || t.formLabelEn) : t.formLabelEn;
+    const ensLabel = lang === 'ru' ? (t.ensembleLabelRu || t.ensembleLabelEn) : t.ensembleLabelEn;
     const specs = [
+      [lang === 'ru' ? 'Ансамбль' : 'Ensemble', ensLabel],
       [lang === 'ru' ? 'Тональность' : 'Key', t.key],
       [lang === 'ru' ? 'Темп' : 'Tempo', `${t.bpm} BPM (${t.meter})`],
       [lang === 'ru' ? 'Длительность' : 'Duration', fmtTime(t.duration)],
@@ -1146,7 +1227,7 @@ def main():
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--dest', type=Path, default=ROOT / 'gallery')
     parser.add_argument('--bitrate', default='96k')
-    parser.add_argument('--max-round', type=int, default=107, help='Highest round to include (prevents leaking an active review batch)')
+    parser.add_argument('--max-round', type=int, default=108, help='Highest round to include (prevents leaking an active review batch)')
     parser.add_argument('--reencode', action='store_true', help='Force re-encoding MP3 files and refreshing ID3 metadata')
     args = parser.parse_args()
 
@@ -1202,6 +1283,11 @@ def main():
             ('zx_structured_form', 'Looped multi-section AY macrostructure', 'Многочастная зацикленная макроструктура AY'),
         )
         feat_mode = gen.get('featureMode') or style.get('featureMode') or ('synergy' if rnd >= 106 else 'classic')
+        inst_prof = gen.get('instrumentProfile') or style.get('instrumentProfile') or 'classic_reed_flute'
+        ens_short_en, ens_full_en, ens_short_ru, ens_full_ru = ENSEMBLE_MAP.get(
+            inst_prof,
+            ENSEMBLE_MAP['classic_reed_flute'],
+        )
 
         meter_arr = style.get('meter') or track.get('meter') or [4, 4]
         meter_str = f'{meter_arr[0]}/{meter_arr[1]}'
@@ -1210,7 +1296,7 @@ def main():
             bpm_val = int(bpm_val)
         key_str = style.get('key', track.get('key', 'C Major'))
 
-        brief_en = build_english_brief(key_str, bpm_val, meter_str, source_generic, form_en, feat_mode)
+        brief_en = build_english_brief(key_str, bpm_val, meter_str, source_generic, form_en, feat_mode, inst_prof=inst_prof)
         brief_ru = sanitize_ru_text(gen.get('musicalBrief') or style.get('brief') or track.get('brief', ''))
 
         wav_src = args.data / 'public' / track['files']['ayumi']
@@ -1246,6 +1332,11 @@ def main():
             bpm=bpm_val,
             meter=meter_str,
             duration=round(float(track.get('duration', 0)), 2),
+            instrumentProfile=inst_prof,
+            ensembleShortEn=ens_short_en,
+            ensembleShortRu=ens_short_ru,
+            ensembleLabelEn=ens_full_en,
+            ensembleLabelRu=ens_full_ru,
             macrostructure=macro_slug,
             formLabelEn=form_en,
             formLabelRu=form_ru,
