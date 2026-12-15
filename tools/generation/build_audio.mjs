@@ -13,6 +13,9 @@ const INSTRUMENTS={
  lead_flute:{env:[11,13,14,13,13,12,12],sustain:12,release:2,vibDelay:5,vibDepth:.16,vibSpeed:.70,detune:0},
  lead_bright:{env:[13,14,13,13,12,12],sustain:12,release:2,vibDelay:6,vibDepth:.18,vibSpeed:.74,detune:0},
  lead_pluck:{env:[14,13,12,12,11,11,10,10,9],sustain:9,release:1,vibDelay:8,vibDepth:.09,vibSpeed:.64,detune:0},
+ lead_blip:{env:[15,14,13,13,12,12],sustain:12,release:2,vibDelay:6,vibDepth:.17,vibSpeed:.72,detune:0},
+ lead_echo:{env:[9,8,8,7,7,6,6],sustain:6,release:1,vibDelay:7,vibDepth:.10,vibSpeed:.68,detune:0},
+ lead_detuned_double:{env:[10,11,11,10,10,9,9],sustain:9,release:2,vibDelay:5,vibDepth:.14,vibSpeed:.65,detune:.11},
  lead_chorus:{env:[12,13,13,12,12,11],sustain:11,release:2,vibDelay:4,vibDepth:.19,vibSpeed:.66,detune:.06},
  counter_lute:{env:[10,10,9,9,8,8,7,7],sustain:7,release:1,vibDelay:8,vibDepth:.07,vibSpeed:.63,detune:-.04},
  counter_flute:{env:[8,10,10,9,9,8,8],sustain:8,release:2,vibDelay:6,vibDepth:.13,vibSpeed:.68,detune:-.03},
@@ -22,6 +25,7 @@ const INSTRUMENTS={
  arp_shimmer:{env:[10,10,9,8,8,7,6,6,5],sustain:5,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_gentle_bounce:{env:[11,10,10,9,9,8,8],sustain:8,release:1,gateEnd:4,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_soft_walk:{env:[10,10,10,9,9,8,8],sustain:8,release:1,vibDelay:12,vibDepth:.05,vibSpeed:.52,detune:0},
+ bass_pedal:{env:[9,10,10,10,9,9,9],sustain:9,release:2,vibDelay:10,vibDepth:.05,vibSpeed:.48,detune:0},
  bass_bouncy:{env:[13,13,12,12,11,11,10,10,9],sustain:9,release:1,gateEnd:5,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_warm:{env:[12,12,12,11,11,10,10,9],sustain:9,release:1,vibDelay:10,vibDepth:.06,vibSpeed:.55,detune:0},
  bass_env:{useHwEnv:true,envShape:12,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0}
@@ -57,6 +61,9 @@ function wav(pcm,rate,gain){const b=Buffer.alloc(44+pcm.length*2);b.write('RIFF'
 
 function drumOverride(kind,age){
  if(kind==='kick')return age===0?{tone:46,noise:24,vol:14}:{tone:35,noise:null,vol:12};
+ if(kind==='chip_kick')return age===0?{tone:52,noise:18,vol:13}:age===1?{tone:39,noise:null,vol:12}:{tone:30,noise:null,vol:10};
+ if(kind==='chip_snare')return age===0?{tone:62,noise:8,vol:11}:{tone:null,noise:13,vol:8};
+ if(kind==='chip_tom')return age===0?{tone:57,noise:null,vol:11}:age===1?{tone:52,noise:null,vol:10}:{tone:47,noise:null,vol:9};
  if(kind==='tabor')return age===0?{tone:49,noise:19,vol:12}:{tone:43,noise:null,vol:10};
  if(kind==='soft_tabor')return age===0?{tone:48,noise:21,vol:9}:{tone:43,noise:null,vol:7};
  if(kind==='snare')return age===0?{tone:58,noise:11,vol:11}:{tone:null,noise:15,vol:8};
@@ -93,11 +100,11 @@ for(const file of sourceFiles){
   for(const d of raw.drums){
    const beatPos=d.t/raw.ppq-start;
    if(beatPos<0||beatPos>=bars*bar)continue;
-   const f0=Math.round(beatPos*beat*rate),len=d.kind==='hat'?1:2;
+   const f0=Math.round(beatPos*beat*rate),len=d.kind==='hat'?1:(d.kind==='chip_kick'||d.kind==='chip_tom'?3:2);
    const targetCh=d.channel!==undefined?d.channel:(d.kind==='hat'?1:2);
    for(let k=0;k<len&&f0+k<frames;k++){
     const key=`${f0+k}:${targetCh}`;
-    if(!drumFrames.has(key)||d.kind==='kick'||d.kind==='snare')drumFrames.set(key,{kind:d.kind,age:k});
+    if(!drumFrames.has(key)||['kick','snare','chip_kick','chip_snare','chip_tom'].includes(d.kind))drumFrames.set(key,{kind:d.kind,age:k});
    }
   }
  }
@@ -176,7 +183,7 @@ for(const file of sourceFiles){
      }else{
       const envArr=inst.env||[12];
       let volume=age<envArr.length?envArr[age]:(inst.sustain??9);
-      const velScale=Math.max(.65,Math.min(1.12,Math.sqrt((n.velocity||85)/88)));
+      const velScale=Math.max(.38,Math.min(1.14,Math.sqrt((n.velocity||85)/88)));
       volume=Math.round(volume*velScale);
       if(inst.gateEnd!==undefined&&left===1&&n.end-n.start>=4)volume=Math.min(volume,inst.gateEnd);
       else if(left<=inst.release&&n.end-n.start>=5)volume=Math.max(2,volume-(inst.release-left+1)*2);
@@ -219,7 +226,7 @@ for(const file of sourceFiles){
  if(raw.originalAudio){record.files.original=raw.id+'-original.wav';await copyFile(resolve(input,raw.originalAudio),resolve(dest,record.files.original));}
  if(raw.transcription)record.transcription=raw.transcription;
  if(raw.cadenceEdits!==undefined)record.cadenceEdits=raw.cadenceEdits;
- for(const key of ['round','preferredRenderer','originalDuration','variantLabel','promptCaption','seedPromptFile','seedPromptSha256','adaptationStatus','arrangementKind','trackerEngine','formSummary','lineage'])if(raw[key]!==undefined)record[key]=raw[key];
+ for(const key of ['round','preferredRenderer','originalDuration','variantLabel','promptCaption','seedPromptFile','seedPromptSha256','adaptationStatus','arrangementKind','trackerEngine','formSummary','lineage','featureMode'])if(raw[key]!==undefined)record[key]=raw[key];
  catalog.push(record);console.log(raw.id,record.duration.toFixed(1)+'s',loopFrame?`(loop@${record.loopStart}s)`:'','notes='+notes.length,'voices='+stats.voiceOccupancy.join('/'),'arp='+arpActiveFrames,'vib='+vibActiveFrames,'noise='+noiseFrames);
 }
 const order=['ace-seed-wicket','ace-seed-ferry','ace-seed-abbey','ace-seed-parade','ace-seed-stair','seed-wicket','seed-ferry','seed-abbey','seed-parade','seed-stair','garden','chess','jig','queen','oldwall','train'];

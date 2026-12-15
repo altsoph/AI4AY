@@ -1,9 +1,125 @@
 {
   "format": "ai4ay-finalists-gallery",
   "chip": "AY-3-8910 (1.7734 MHz ZX Spectrum clock, 50 Hz YM6 frame rate, Ayumi renderer)",
-  "selection": "Blind-reviewed finalists rated 4-5 stars (Rounds 101-104)",
-  "count": 12,
+  "selection": "Blind-reviewed finalists rated 4-5 stars (Rounds 101-106)",
+  "count": 25,
   "tracks": [
+    {
+      "id": "r106-heritage-synergy-oak-hollow-pastoral-1",
+      "round": "106",
+      "title": "Тропинка в старом дубовом лесу · Dizzy DNA",
+      "cleanTitle": "Тропинка в старом дубовом лесу",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 5,
+      "decision": "keep",
+      "key": "E Minor",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "Dizzy 6 (Prince of the Yolkfolk) · David Whittaker style",
+      "brief": "Средневековая английская прогулка на оживлённых 107 BPM с ДНК Dizzy 6: пунктирный шаг с шестнадцатыми, старинная дорийская секста, синкопированный фолк-бас и модуляция на тон вверх.",
+      "seed": 20292316,
+      "files": {
+        "mp3": "media/r106-heritage-synergy-oak-hollow-pastoral-1.mp3",
+        "ym": "media/r106-heritage-synergy-oak-hollow-pastoral-1.ym",
+        "midi": "media/r106-heritage-synergy-oak-hollow-pastoral-1.mid"
+      },
+      "sha256": {
+        "mp3": "4aaf4246e2e0a27fb6c8681ae978354e38195470da8571594c3dba9a44914959",
+        "ym": "9097c6ac3c8ee602d7bbe6ee7dddb94c74fcf5df0ed4b349e54dc1c5737c2347",
+        "midi": "2ade6e1acc6fb527568590748fb30c8263f04f9ed09534aa54e15f164b2a7816"
+      }
+    },
+    {
+      "id": "r106-sky-synergy-copper-weathervane-1",
+      "round": "106",
+      "title": "Медный флюгер над рынком · SkyTNT",
+      "cleanTitle": "Медный флюгер над рынком",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 5,
+      "decision": "keep",
+      "key": "G Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Светлый британский хорнпайп в соль мажоре: пунктир 0.75+0.25, синкопы через такт, одноканальный трекерный дилей, блип-атаки Vortex, широкий фазовый унисон в припеве и упругий полутоновый подход баса.",
+      "seed": 20272620,
+      "files": {
+        "mp3": "media/r106-sky-synergy-copper-weathervane-1.mp3",
+        "ym": "media/r106-sky-synergy-copper-weathervane-1.ym",
+        "midi": "media/r106-sky-synergy-copper-weathervane-1.mid"
+      },
+      "sha256": {
+        "mp3": "a701f1c45b2d833f212be3db1096bad3502ff81b79c7be7b38fb7fa6afa0a826",
+        "ym": "a8ee31403569568d8ac336c75c4cc4c5056a15c52b1fb7333eb5dc4e1ffbd2bb",
+        "midi": "fac2840fbef589ad87b28264c7cb54f8d13f5f2fe5ac9ecae4aebafc0e87414a"
+      }
+    },
+    {
+      "id": "r106-sky-synergy-crimson-alchemist-1",
+      "round": "106",
+      "title": "Лаборатория алого алхимика · SkyTNT",
+      "cleanTitle": "Лаборатория алого алхимика",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 5,
+      "decision": "keep",
+      "key": "D Minor",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Энергичная приключенческая тема в ре миноре на 120 BPM: сцепленный оффбит-грув, пунктирные акценты, эхо-отражения внутри канала A, портаменто на скачках и питч-дроп бочка со снейром.",
+      "seed": 20272706,
+      "files": {
+        "mp3": "media/r106-sky-synergy-crimson-alchemist-1.mp3",
+        "ym": "media/r106-sky-synergy-crimson-alchemist-1.ym",
+        "midi": "media/r106-sky-synergy-crimson-alchemist-1.mid"
+      },
+      "sha256": {
+        "mp3": "3226505f07c3657b80100a4cc2d7c2333260dc725dc43bf6cdd7675eb1800f9e",
+        "ym": "1bdd320a2ed94d583b7c63886248da95d1873cc53356e2a59a5c57beacf1dc32",
+        "midi": "8b58432bcfd126c654e54342a523f00ec6c336f7711b908c11135ff9cdb38e0e"
+      }
+    },
+    {
+      "id": "r106-sky-synergy-moonlit-ramparts-1",
+      "round": "106",
+      "title": "Лунные зубцы старой цитадели · SkyTNT",
+      "cleanTitle": "Лунные зубцы старой цитадели",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 5,
+      "decision": "keep",
+      "key": "E Minor",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Минорный замковый танец 4/4: камерный вход без баса -> дроп на 5-м такте, пунктирный шаг и синкопы groove, одноканальное эхо в паузах лида, питч-слайды, detuned-унисон на секвенции +2/+4 и ZX-ударные.",
+      "seed": 20272506,
+      "files": {
+        "mp3": "media/r106-sky-synergy-moonlit-ramparts-1.mp3",
+        "ym": "media/r106-sky-synergy-moonlit-ramparts-1.ym",
+        "midi": "media/r106-sky-synergy-moonlit-ramparts-1.mid"
+      },
+      "sha256": {
+        "mp3": "417e45c17e810abc35f05126859590dfaf5afe040594fd8e3ee8de7f5805b2aa",
+        "ym": "0b226e5215ae7a521d9dd9b929146924a00ac4318bc73f53fc28fd0ec26a9ffd",
+        "midi": "a041e6abdb009817324197028bc3d2dc5ffac316c44a9af245701afbfcc86cd8"
+      }
+    },
     {
       "id": "r103-sky-kingfisher-ballad-1",
       "round": "103",
@@ -31,6 +147,267 @@
         "mp3": "916182a919ccec9bbeee24f40f06f2702332d71cb65bbf89d70ef4d1fba5a818",
         "ym": "3a6f508bf7757b2b8517bd1280f9141095e7b6548854b03d06e506d05f1ab643",
         "midi": "84e1317b6973d5840398eb23659dc1a7f8a46e9e530ecb985e65ee1b223cbfb4"
+      }
+    },
+    {
+      "id": "r106-heritage-synergy-alchemist-clocktower-1",
+      "round": "106",
+      "title": "Часовая башня старого звездочёта · Dizzy DNA",
+      "cleanTitle": "Часовая башня старого звездочёта",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "A Minor",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "Dizzy 8 (Wonderful Dizzy) · Sergey Kosov style",
+      "brief": "Загадочный замковый танец на 120 BPM по композиционной арке Wonderful Dizzy: выразительный минорный мотив, просветление в одноимённом ля мажоре, каноническое эхо и лёгкий прозрачный бас без перегруза.",
+      "seed": 20292109,
+      "files": {
+        "mp3": "media/r106-heritage-synergy-alchemist-clocktower-1.mp3",
+        "ym": "media/r106-heritage-synergy-alchemist-clocktower-1.ym",
+        "midi": "media/r106-heritage-synergy-alchemist-clocktower-1.mid"
+      },
+      "sha256": {
+        "mp3": "7e3de590d23d1006ec0ee60a4b9d49658fa1f77719e5ae6c5512c7bd7f8f74b0",
+        "ym": "6e4e9a5b9885b6e6ebdf5202207afdece75eace56bc04d859bba62d229851810",
+        "midi": "621c706f841f5e9fc6f30e531244c2f5d3da41a43368266db2dad342fde06380"
+      }
+    },
+    {
+      "id": "r106-heritage-synergy-smugglers-cove-1",
+      "round": "106",
+      "title": "Причал контрабандистов на рассвете · Dizzy DNA",
+      "cleanTitle": "Причал контрабандистов на рассвете",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "F Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "Dizzy 2 (Treasure Island) · David Whittaker style",
+      "brief": "Лёгкий морской английский танец на 120 BPM с ДНК Dizzy 2: певучее двухголосие в терцию и сексту, живой шаг без шумовых барабанов и светлые секвенционные повороты.",
+      "seed": 20292209,
+      "files": {
+        "mp3": "media/r106-heritage-synergy-smugglers-cove-1.mp3",
+        "ym": "media/r106-heritage-synergy-smugglers-cove-1.ym",
+        "midi": "media/r106-heritage-synergy-smugglers-cove-1.mid"
+      },
+      "sha256": {
+        "mp3": "685402aebde0e6270cc49ad7a36bc833160fa4464a3ed03308fb2ac65732331d",
+        "ym": "69d21e3f0bfbc301a5e8c050dd61cecb88bffea4146119c7e44f5a252cf4a81d",
+        "midi": "0fa4ee4545fa105db404a1bdab538d451ba9e6aaa2f8562bfdea0afb7f1b53a9"
+      }
+    },
+    {
+      "id": "r106-heritage-synergy-witchwood-bridge-1",
+      "round": "106",
+      "title": "Мост через заколдованный ручей · Dizzy DNA",
+      "cleanTitle": "Мост через заколдованный ручей",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "D Minor",
+      "bpm": 125,
+      "meter": "6/8",
+      "duration": 80.6,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "Dizzy 4 (Magicland Game) · David Whittaker style",
+      "brief": "Неторопливая сказочная джига 6/8 с ДНК Magicland Dizzy: плавный шаг 83 пульса/мин (без суеты), нисходящий по ступеням бас, переплетение флейты с лютней и три разные темы A, B, C без зацикленных повторов.",
+      "seed": 20292415,
+      "files": {
+        "mp3": "media/r106-heritage-synergy-witchwood-bridge-1.mp3",
+        "ym": "media/r106-heritage-synergy-witchwood-bridge-1.ym",
+        "midi": "media/r106-heritage-synergy-witchwood-bridge-1.mid"
+      },
+      "sha256": {
+        "mp3": "9d136267b3e1a30df82a5eabdee76b4a694cd7defe7bc1d9f40cfcd0a583fcf9",
+        "ym": "3e3734b6d6cd63b3a79e5e636f9849fe25a90d3fecd534f2f529a4e71ce24285",
+        "midi": "82719b921981a282f9f13174a0558850ca447b8ddca24eba5c3d8b1203a6e44e"
+      }
+    },
+    {
+      "id": "r105-heritage-chipfx-smugglers-cove-1",
+      "round": "105",
+      "title": "Причал контрабандистов на рассвете · Dizzy DNA",
+      "cleanTitle": "Причал контрабандистов на рассвете",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "F Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "Dizzy 2 (Treasure Island) · David Whittaker style",
+      "brief": "Лёгкий морской английский танец на 120 BPM с ДНК Dizzy 2: певучее двухголосие в терцию и сексту, живой шаг без шумовых барабанов и светлые секвенционные повороты.",
+      "seed": 20292051,
+      "files": {
+        "mp3": "media/r105-heritage-chipfx-smugglers-cove-1.mp3",
+        "ym": "media/r105-heritage-chipfx-smugglers-cove-1.ym",
+        "midi": "media/r105-heritage-chipfx-smugglers-cove-1.mid"
+      },
+      "sha256": {
+        "mp3": "95e9d8cb18dd81fc1534ddbf555e2951d7abbe21ca72d548b392a15643e00cd0",
+        "ym": "b803526cd813ad66c1aca56804dae0768efa4f1915a58f5d4a09d3616011af4b",
+        "midi": "f13abeb84c0534dd336f4c31d6d757003809c3a0743165e24e4073f6156d2ead"
+      }
+    },
+    {
+      "id": "r105-heritage-groove-gaslight-promenade-1",
+      "round": "105",
+      "title": "Фонари старого лондонского парка · Dizzy DNA",
+      "cleanTitle": "Фонари старого лондонского парка",
+      "source": "dizzy-heritage",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "F Major",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "Seymour Goes to Hollywood · Lyndon Sharp style",
+      "brief": "Игривая английская прогулка XIX века на 115 BPM с ДНК Seymour: запоминающийся певучий мотив, перекраска темы из мажора в одноимённый минор, живые ответы второго канала и мягкий шагающий бас.",
+      "seed": 20291865,
+      "files": {
+        "mp3": "media/r105-heritage-groove-gaslight-promenade-1.mp3",
+        "ym": "media/r105-heritage-groove-gaslight-promenade-1.ym",
+        "midi": "media/r105-heritage-groove-gaslight-promenade-1.mid"
+      },
+      "sha256": {
+        "mp3": "aa94a68c0e8d329e3e50f2b078c6dbb1ec0b7f9c891a7d2cee270395fce6ec5f",
+        "ym": "61cabc6b406cbb814159a0428160901bf2f53fe23c98662f87f4d3f7b9244825",
+        "midi": "59d856753a8864a17abdaf09faaf1c20ea017c0a2400cabb6f61d36193bc5faf"
+      }
+    },
+    {
+      "id": "r105-sky-chipfx-neon-catacombs-1",
+      "round": "105",
+      "title": "Искры в подземелье замка · SkyTNT",
+      "cleanTitle": "Искры в подземелье замка",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "G Minor",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Изолированные демосценовые фишки чипа AY-3-8910: одноканальное затухающее эхо в паузах лида, 50 Гц питч-слайды, октавные блип-атаки Vortex, жирный detuned-унисон на кульминации и хлёсткие ZX-ударные.",
+      "seed": 20272756,
+      "files": {
+        "mp3": "media/r105-sky-chipfx-neon-catacombs-1.mp3",
+        "ym": "media/r105-sky-chipfx-neon-catacombs-1.ym",
+        "midi": "media/r105-sky-chipfx-neon-catacombs-1.mid"
+      },
+      "sha256": {
+        "mp3": "d37466c7a64929420105e303f52b4229d827e87bb89f613a065071e4e3cc0169",
+        "ym": "ac521a043628923783ee4df01f47b564b6818b56fb3ca5b7bfeda77a63ec8401",
+        "midi": "5ce105506c8fb7147d3df7c97d6946742562bb65fc5dd61f118e500451b127ea"
+      }
+    },
+    {
+      "id": "r105-sky-chipfx-skyship-deck-1",
+      "round": "105",
+      "title": "Палуба небесного корабля · SkyTNT",
+      "cleanTitle": "Палуба небесного корабля",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "D Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Бодрый приключенческий чиптюн в ре мажоре с трекерным одноканальным дилеем в канале A, портаменто на скачках, широким фазовым унисоном двух квадратных волн в припеве и питч-дроп бочкой/снейром.",
+      "seed": 20272853,
+      "files": {
+        "mp3": "media/r105-sky-chipfx-skyship-deck-1.mp3",
+        "ym": "media/r105-sky-chipfx-skyship-deck-1.ym",
+        "midi": "media/r105-sky-chipfx-skyship-deck-1.mid"
+      },
+      "sha256": {
+        "mp3": "fbab926352db3c0eb2e8de294e935144fdcc8dde5b5c7cf2b5140a1e3eac39a0",
+        "ym": "78e427d931cbe24253074aaedf8fa7b37a35816eea307613907b208c099c06cf",
+        "midi": "dfab317d2679b95c4623885b07910fba8a5f4556ff474500b44a5b145b807492"
+      }
+    },
+    {
+      "id": "r105-sky-groove-bramble-chase-1",
+      "round": "105",
+      "title": "Погоня по ежевичной тропе · SkyTNT",
+      "cleanTitle": "Погоня по ежевичной тропе",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "D Minor",
+      "bpm": 115.4,
+      "meter": "4/4",
+      "duration": 116.4,
+      "macrostructure": "dizzy6_stepping_sequence",
+      "formSummary": "AA' → BB' → AA'(var) → A(+2)→A'(+4) → CC'(lute) → AA'(modal) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Изолированный ритмический драйв: пунктирный шаг хорнпайпа (0.75 + 0.25), синкопированные опережения через тактовую черту, шестнадцатый затакт и сцепленный синкопированный грув баса со вторым каналом.",
+      "seed": 20272370,
+      "files": {
+        "mp3": "media/r105-sky-groove-bramble-chase-1.mp3",
+        "ym": "media/r105-sky-groove-bramble-chase-1.ym",
+        "midi": "media/r105-sky-groove-bramble-chase-1.mid"
+      },
+      "sha256": {
+        "mp3": "ebf455af463c5a2112afae2aa9d698bd435cfeb249cd569c93215bcf77b5845f",
+        "ym": "553813393cbdb5e8e2d08d41a5d3fbf5547c49587eb411ddc9ecd2011fd376ff",
+        "midi": "8d8f160298cf1288dd17aadcf4d918840b862590bfb8d237919401099e19310a"
+      }
+    },
+    {
+      "id": "r105-sky-groove-windmill-capers-1",
+      "round": "105",
+      "title": "Прыжки по крыльям мельницы · SkyTNT",
+      "cleanTitle": "Прыжки по крыльям мельницы",
+      "source": "skytnt",
+      "model": "skytnt/midi-model-tv2o-medium",
+      "rating": 4,
+      "decision": "keep",
+      "key": "F Major",
+      "bpm": 120,
+      "meter": "4/4",
+      "duration": 112.0,
+      "macrostructure": "dizzy8_paired_squares",
+      "formSummary": "AA' → AA'(var) → BB' → CC'(+5st) → AA'(+2st) → BB'(home) → AA'(home)↺",
+      "lineage": "",
+      "brief": "Мажорный английский контрданс с пунктирным подскоком, синкопой на второй такт, живым затактом перед репризой хука и синкопированным оффбит-аккомпанементом.",
+      "seed": 20272451,
+      "files": {
+        "mp3": "media/r105-sky-groove-windmill-capers-1.mp3",
+        "ym": "media/r105-sky-groove-windmill-capers-1.ym",
+        "midi": "media/r105-sky-groove-windmill-capers-1.mid"
+      },
+      "sha256": {
+        "mp3": "2521397d24c97ec319aa234101b6da3e4cd6ebdc8d90a7c990b591afbebf33d1",
+        "ym": "0887171bca955ed4163b0ecb7272d602f01d70d8d3d8afeec1db4231ca7dca19",
+        "midi": "79b5be95c9cc101fa36089e07a245d27282d594952b7f4e324d229c152e36763"
       }
     },
     {

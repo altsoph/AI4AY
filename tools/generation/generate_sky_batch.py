@@ -358,6 +358,8 @@ def main():
         )
         if p.get('lineage'):
             result['lineage'] = p['lineage']
+        if p.get('featureMode'):
+            result['featureMode'] = p['featureMode']
 
         (dest / (ident + '.json')).write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding='utf8')
         if chosen_trial_path.with_suffix('.mid').exists():

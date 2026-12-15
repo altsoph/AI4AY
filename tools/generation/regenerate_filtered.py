@@ -33,6 +33,9 @@ def sampler(model, style):
     if not expressive and (style.get('gridBeats') == 0.5 or style['meter'] == [6, 8]):
         t2_vals = [0, 8]
         dur_vals = [8, 16, 24, 32]
+    elif style.get('featureMode', 'synergy') in ('groove', 'synergy') and style['meter'] != [6, 8]:
+        t2_vals = [0, 8, 12]
+        dur_vals = [4, 8, 12, 16, 24, 32, 48]
     elif style['meter'] == [6, 8]:
         t2_vals = [0, 8]
         dur_vals = [8, 16, 24, 32, 48]
