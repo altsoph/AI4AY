@@ -4,8 +4,9 @@ from .storage import AppError,atomic_json,read_json,digest,now
 from .processes import ManagedProcess
 from .templates import Templates,new_style,midi_bytes
 
-VALID_INSTRUMENT_PROFILES={'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth'}
+VALID_INSTRUMENT_PROFILES={'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth','orchestral_journey'}
 VALID_SEED_ARCHETYPES={'auto_diverse','fanfare_leap','lyrical_cantilena','baroque_motor_16th','descending_sequence','syncopated_riff','pendulum_pedal_hook','dorian_folk_turn','anacrusis_hornpipe','compound_jig_6_8','pastoral_siciliana_6_8','courtly_waltz_3_4','from_template'}
+VALID_STEREO_MODES={'acb','abc','mono'}
 
 class Jobs:
     def __init__(self,root,library,start_worker=True):
@@ -50,10 +51,21 @@ class Jobs:
         key=request.get('key');meter=request.get('meter')
         inst_prof=request.get('instrumentProfile')
         seed_arch=request.get('seedArchetype')
+        stereo_mode=request.get('stereoMode')
+        raw_fps=request.get('frameRate')
+        cue_sheet=request.get('cueSheet')
         if key and (not isinstance(key,str) or not re.fullmatch(r'(?:[0-9]|1[01]):(?:major|minor)',key)):raise AppError(400,'Некорректная тональность')
         if meter and meter not in ['4/4','3/4','6/8','2/4']:raise AppError(400,'Некорректный размер')
         if inst_prof and inst_prof not in VALID_INSTRUMENT_PROFILES:raise AppError(400,'Некорректный профиль инструментов')
         if seed_arch and seed_arch not in VALID_SEED_ARCHETYPES:raise AppError(400,'Некорректный тип зачина')
+        if stereo_mode and stereo_mode not in VALID_STEREO_MODES:raise AppError(400,'Некорректный стереорежим')
+        frame_rate=None
+        if raw_fps not in (None,''):
+            try:frame_rate=round(float(raw_fps),6)
+            except (TypeError,ValueError):raise AppError(400,'Некорректная частота кадров')
+            if not 48.0<=frame_rate<=60.5:raise AppError(400,'Некорректная частота кадров')
+        if cue_sheet is not None and (not isinstance(cue_sheet,list) or len(cue_sheet)>16 or not all(isinstance(x,dict) for x in cue_sheet)):
+            raise AppError(400,'Некорректный сценарий сцен')
         if model=='heritage' and preset in ['custom','all']:
             heritage_items=copy.deepcopy(read_json(self.root/'presets/dizzy_heritage.json')['themes'])
             if preset=='all':selected=heritage_items
@@ -97,6 +109,9 @@ class Jobs:
                 if meter:item['meter']=[int(n) for n in meter.split('/')]
                 if inst_prof and (inst_prof!='auto_diverse' or not item.get('instrumentProfile')):item['instrumentProfile']=inst_prof
                 if seed_arch and (seed_arch!='auto_diverse' or not item.get('seedArchetype')):item['seedArchetype']=seed_arch
+                if frame_rate is not None:item['frameRate']=frame_rate
+                if stereo_mode:item['stereoMode']=stereo_mode
+                if cue_sheet:item['cueSheet']=copy.deepcopy(cue_sheet)
                 if preset!='custom' and request.get('prompt','').strip():
                     if len(selected)>1:raise AppError(400,'Свободный текст задаётся для одной темы')
                     item['captions']=[request['prompt'].strip()[:3000]]
@@ -111,7 +126,7 @@ class Jobs:
         with self.lock:
             ident=str(max([99,*[int(j['id']) for j in self.all()]])+1)
             run=self.library.data/('revision-'+ident);run.mkdir()
-            cfg=dict(round=ident,seedBase=seed,duration=duration,prompts=prompts)
+            cfg=dict(round=ident,seedBase=seed,duration=duration,stereoMode=stereo_mode or 'acb',prompts=prompts)
             for item in prompts:
                 if item.get('primerFile'):(run/item['primerFile']).write_bytes(midi_bytes(item['primerBase64']))
                 item.pop('primerBase64',None)
@@ -154,7 +169,7 @@ class Jobs:
         return code
     def execute(self,ident):
         state=self.get(ident);run=self.library.data/('revision-'+ident);cfg=read_json(run/'job-config.json')
-        env=dict(os.environ,AI4AY_DATA=str(self.library.data),PYTHONUTF8='1',MUSIC_BUILD_SOURCE=str(run/'generated'),MUSIC_BUILD_DEST=str(run/'public'),MUSIC_PUBLISH_FAILED='0' if state['autoQC'] else '1')
+        env=dict(os.environ,AI4AY_DATA=str(self.library.data),PYTHONUTF8='1',MUSIC_BUILD_SOURCE=str(run/'generated'),MUSIC_BUILD_DEST=str(run/'public'),MUSIC_PUBLISH_FAILED='0' if state['autoQC'] else '1',AI4AY_STEREO_MODE=str(cfg.get('stereoMode') or 'acb'))
         py=lambda model:self.root/('.venv-'+model)/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
         script=lambda name:self.root/'tools/generation'/name
         if state['model'] in ['ace','both']:

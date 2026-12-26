@@ -34,7 +34,7 @@ def make_server(root,library,jobs,exports,port):
                 if start>end or start>=size:
                     self.send_response(416);self.send_header('Content-Range',f'bytes */{size}');self.end_headers();return
                 status=206
-            mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.mid':'audio/midi','.ym':'application/octet-stream'}.get(path.suffix,mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
+            mime={'.js':'text/javascript; charset=utf-8','.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.vt2':'text/plain; charset=utf-8','.asm':'text/plain; charset=utf-8','.mid':'audio/midi','.ym':'application/octet-stream','.ayz':'application/octet-stream'}.get(path.suffix,mimetypes.guess_type(path.name)[0] or 'application/octet-stream')
             self.send_response(status);self.send_header('Content-Type',mime);self.send_header('Cache-Control','no-store');self.send_header('Accept-Ranges','bytes');self.send_header('X-Content-Type-Options','nosniff');self.send_header('Content-Length',str(end-start+1))
             if status==206:self.send_header('Content-Range',f'bytes {start}-{end}/{size}')
             if download:self.send_header('Content-Disposition','attachment; filename="'+path.name+'"')
@@ -83,7 +83,7 @@ def make_server(root,library,jobs,exports,port):
                     return self.file(library.safe_file(name,library.public))
                 if path.startswith('/exports/'):
                     name=path[9:]
-                    if not re.fullmatch(r'[A-Za-z0-9._-]+\.(zip|mp3)',name):raise AppError(400,'Недопустимое имя экспорта')
+                    if not re.fullmatch(r'[A-Za-z0-9._-]+\.(zip|mp3|vt2|ayz)',name):raise AppError(400,'Недопустимое имя экспорта')
                     return self.file(library.safe_file(name,exports.directory),download=True)
             elif self.command=='PUT':
                 if re.fullmatch(r'/api/templates/[a-zA-Z0-9-]+',path):return self.json(200,jobs.templates.save(self.body(),path.rsplit('/',1)[1]))
@@ -100,6 +100,10 @@ def make_server(root,library,jobs,exports,port):
                 if match:return self.json(200,getattr(jobs,match[2])(match[1]))
                 if path=='/api/mp3':
                     file=exports.mp3(value.get('id'),value.get('mode'));return self.json(200,dict(url='/exports/'+file.name,filename=file.name))
+                if path=='/api/vt2':
+                    file=exports.vt2(value.get('id'));return self.json(200,dict(url='/exports/'+file.name,filename=file.name))
+                if path=='/api/z80':
+                    file=exports.z80(value.get('id'));return self.json(200,dict(url='/exports/'+file.name,filename=file.name))
                 if path=='/api/exports':
                     file=exports.archive(value.get('ids'));return self.json(200,dict(url='/exports/'+file.name,filename=file.name))
             raise AppError(404,'Не найдено')

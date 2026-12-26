@@ -257,7 +257,7 @@ function select(id,autoplay=false){
  ui($('prompt-source'),()=>t(current.seedPromptFile?`По описанию Music/Seeds/${current.seedPromptFile}. Исходный MIDI в генерацию ACE не подавался.`:''));
  ui($('duration'),()=>t(time(current.duration)));$('seek').max=current.duration;$('seek').value=0;ui($('audio-status'),()=>t(''));
  $('downloads').replaceChildren();
- for(const [key,label] of [['ayumi','WAV: Ayumi'],['lead','WAV: только мелодия'],['audio','WAV: игровой YM'],['original','Исходное аудио ACE'],['ym','AY / YM'],['midi','MIDI: 3 канала'],['raw',current.source==='ace-step'?'MIDI: распознанная мелодия':'MIDI модели'],['primer','MIDI-зачин'],['seed','Исходный Music/Seeds']]){
+ for(const [key,label] of [['ayumi','WAV: Ayumi'],['lead','WAV: только мелодия'],['audio','WAV: игровой YM'],['original','Исходное аудио ACE'],['ym','AY / YM'],['midi','MIDI: 3 канала'],['cues','Синхронизация сцен'],['raw',current.source==='ace-step'?'MIDI: распознанная мелодия':'MIDI модели'],['primer','MIDI-зачин'],['seed','Исходный Music/Seeds']]){
   if(!current.files[key])continue;
   const a=document.createElement('a');ui(a,()=>t(label));a.href='/media/'+current.files[key];a.download=current.files[key];$('downloads').append(a);
  }
@@ -328,6 +328,30 @@ $('blind-mode')?.addEventListener('click',()=>{
 window.addEventListener('ai4ay:language',paintCardTitles);
 $('library-reset').addEventListener('click',()=>{for(const id of filterFields){const field=$(id);field.value=field.tagName==='SELECT'?field.options[0].value:'';}filter('all');});
 audio.volume=.5;
+let stereoCtx=null,stereoGains=null;
+function applyStereoStage(mode){
+ if(location.protocol==='file:')return;
+ if(!stereoCtx){
+  if(mode==='stereo')return;
+  const Ctx=window.AudioContext||window.webkitAudioContext;if(!Ctx)return;
+  stereoCtx=new Ctx();
+  const src=stereoCtx.createMediaElementSource(audio),split=stereoCtx.createChannelSplitter(2),merge=stereoCtx.createChannelMerger(2);
+  const gLL=stereoCtx.createGain(),gLR=stereoCtx.createGain(),gRL=stereoCtx.createGain(),gRR=stereoCtx.createGain();
+  split.connect(gLL,0);split.connect(gLR,0);split.connect(gRL,1);split.connect(gRR,1);
+  gLL.connect(merge,0,0);gRL.connect(merge,0,0);gLR.connect(merge,0,1);gRR.connect(merge,0,1);
+  src.connect(split);merge.connect(stereoCtx.destination);
+  stereoGains={gLL,gLR,gRL,gRR};
+ }
+ if(stereoCtx.state==='suspended')stereoCtx.resume().catch(()=>{});
+ const m=mode==='mono'?[0.5,0.5,0.5,0.5]:mode==='narrow'?[0.78,0.22,0.22,0.78]:[1,0,0,1];
+ stereoGains.gLL.gain.value=m[0];stereoGains.gRL.gain.value=m[1];
+ stereoGains.gLR.gain.value=m[2];stereoGains.gRR.gain.value=m[3];
+}
+if($('stereo-stage')){
+ try{const savedStage=localStorage.getItem('ai4ay:stereo-stage');if(['stereo','narrow','mono'].includes(savedStage))$('stereo-stage').value=savedStage;}catch{}
+ $('stereo-stage').addEventListener('change',()=>{const v=$('stereo-stage').value;try{localStorage.setItem('ai4ay:stereo-stage',v);}catch{}applyStereoStage(v);});
+ audio.addEventListener('play',()=>{if($('stereo-stage').value!=='stereo')applyStereoStage($('stereo-stage').value);else if(stereoCtx?.state==='suspended')stereoCtx.resume().catch(()=>{});});
+}
 $('volume').addEventListener('input',()=>{audio.volume=Number($('volume').value)/100;ui($('volume-value'),()=>t($('volume').value+'%'));});
 $('seek').addEventListener('input',()=>{audio.currentTime=Number($('seek').value);updatePosition();});
 $('roll').addEventListener('click',event=>{const box=$('roll').getBoundingClientRect();audio.currentTime=(event.clientX-box.left)/box.width*duration();updatePosition();});

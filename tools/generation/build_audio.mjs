@@ -20,6 +20,7 @@ const INSTRUMENTS={
  lead_harpsichord:{env:[15,13,11,10,9,8,7,6,5],sustain:4,release:1,chiffNoise:6,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  lead_bowed_swell:{env:[4,7,10,12,13,14,14,13],sustain:12,release:3,tremolo:[0,-1,-2,-1],vibDelay:4,vibDepth:.23,vibSpeed:.67,detune:0},
  lead_razor_synth:{env:[15,15,14,14,13,13],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
+ lead_sync_saw:{useHwEnv:true,envShape:14,hwFrames:6,hwPriority:2,tailEnv:[14,14,13,13,12],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
  lead_echo:{env:[9,8,8,7,7,6,6],sustain:6,release:1,vibDelay:7,vibDepth:.10,vibSpeed:.68,detune:0},
  lead_echo_crystal:{env:[10,8,7,6,5,4,3],sustain:2,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  lead_detuned_double:{env:[10,11,11,10,10,9,9],sustain:9,release:2,vibDelay:5,vibDepth:.14,vibSpeed:.65,detune:.11},
@@ -39,8 +40,8 @@ const INSTRUMENTS={
  bass_pedal:{env:[9,10,10,10,9,9,9],sustain:9,release:2,vibDelay:10,vibDepth:.05,vibSpeed:.48,detune:0},
  bass_bouncy:{env:[13,13,12,12,11,11,10,10,9],sustain:9,release:1,gateEnd:5,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  bass_warm:{env:[12,12,12,11,11,10,10,9],sustain:9,release:1,vibDelay:10,vibDepth:.06,vibSpeed:.55,detune:0},
- bass_hw_saw:{useHwEnv:true,envShape:12,hwFrames:7,tailEnv:[9,8,8,7,7,6],sustain:6,release:1,gateEnd:4,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
- bass_env:{useHwEnv:true,envShape:12,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0}
+ bass_hw_saw:{useHwEnv:true,envShape:12,hwFrames:7,hwPriority:10,tailEnv:[9,8,8,7,7,6],sustain:6,release:1,gateEnd:4,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
+ bass_env:{useHwEnv:true,envShape:12,hwPriority:10,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0}
 };
 
 const pitchToFreq=p=>440*2**((p-69)/12);
@@ -62,9 +63,10 @@ function midi(notes,bpm,seconds,meter){
  const h=Buffer.alloc(14);h.write('MThd');h.writeUInt32BE(6,4);h.writeUInt16BE(1,8);h.writeUInt16BE(tracks.length,10);h.writeUInt16BE(480,12);return Buffer.concat([h,...chunks]);
 }
 
-function ym(registers,title,model,loopFrame=0){
- const count=registers.length/14,h=Buffer.alloc(34);h.write('YM6!LeOnArD!');h.writeUInt32BE(count,12);h.writeUInt32BE(1,16);h.writeUInt32BE(clock,22);h.writeUInt16BE(rate,26);h.writeUInt32BE(loopFrame,28);
- const strings=Buffer.from(title+'\0'+model+'; AI4AY arrangement\0Three PSG channels, no samples, 50 Hz\0','ascii'),data=Buffer.alloc(count*16);
+function ym(registers,title,model,loopFrame=0,frameRate=rate){
+ const ymRate=Math.max(25,Math.min(200,Math.round(frameRate)));
+ const count=registers.length/14,h=Buffer.alloc(34);h.write('YM6!LeOnArD!');h.writeUInt32BE(count,12);h.writeUInt32BE(1,16);h.writeUInt32BE(clock,22);h.writeUInt16BE(ymRate,26);h.writeUInt32BE(loopFrame,28);
+ const strings=Buffer.from(title+'\0'+model+`; AI4AY arrangement\0Three PSG channels, no samples, ${Number(frameRate).toFixed(2).replace(/\.00$/,'')} Hz\0`,'ascii'),data=Buffer.alloc(count*16);
  for(let c=0;c<16;c++)for(let f=0;f<count;f++)data[c*count+f]=c<14?registers[f*14+c]:0;
  return Buffer.concat([h,strings,data,Buffer.from('End!')]);
 }
@@ -90,20 +92,20 @@ for(const file of sourceFiles){
  await report(processed++,sourceFiles.length,file.replace(/\.json$/,''));
  const raw=JSON.parse(await readFile(resolve(input,file),'utf8'));
  if(Number(raw.round)>=4&&!raw.reviewQC?.pass&&process.env.MUSIC_PUBLISH_FAILED!=='1'){console.log('Retained unpublished QC failure:',raw.id);continue;}
- const s=raw.style,exactBpm=s.exactBpm||s.bpm,beat=60/exactBpm,bar=s.meter[0]*4/s.meter[1],start=raw.promptTicks/raw.ppq;
+ const s=raw.style,trackRate=Number(raw.frameRate||s.frameRate||rate),exactBpm=s.exactBpm||s.bpm,beat=60/exactBpm,bar=s.meter[0]*4/s.meter[1],start=raw.promptTicks/raw.ppq;
  const available=Math.max(raw.durationBeats||0,Math.max(...raw.notes.map(n=>(n.t+n.duration)/raw.ppq))-start);
  const targetBars=s.targetBars||(s.source==='Music/Seeds'?16:Math.round(48/(beat*bar)));
- const bars=Math.min(Math.floor((available+1e-6)/bar),targetBars),seconds=bars*bar*beat,frames=Math.floor(seconds*rate);
+ const bars=Math.min(Math.floor((available+1e-6)/bar),targetBars),seconds=bars*bar*beat,frames=Math.round(seconds*trackRate);
  if(seconds<8)throw Error(raw.id+' generated too short a continuation: '+seconds);
  const trackerMode=Boolean(raw.trackerEngine);
  const loopBeat=raw.loopBeat!==undefined?Math.max(0,raw.loopBeat-start):0;
- const loopFrame=raw.seamlessLoop||loopBeat>0?Math.max(0,Math.min(frames-1,Math.round(loopBeat*beat*rate))):0;
+ const loopFrame=raw.seamlessLoop||loopBeat>0?Math.max(0,Math.min(frames-1,Math.round(loopBeat*beat*trackRate))):0;
  const seamless=Boolean(raw.seamlessLoop||loopFrame>0);
 
  const notes=raw.notes.filter(n=>n.t/raw.ppq>=start&&n.t/raw.ppq<start+bars*bar&&n.channel<3).map((n,id)=>{
   let pitch=n.pitch;while(pitch<28)pitch+=12;while(pitch>96)pitch-=12;
   if(!trackerMode){while(pitch<36)pitch+=12;while(pitch>95)pitch-=12;}
-  return {...n,id,pitch,start:Math.round((n.t/raw.ppq-start)*beat*rate),end:Math.min(frames,Math.round(((n.t+n.duration)/raw.ppq-start)*beat*rate))};
+  return {...n,id,pitch,start:Math.round((n.t/raw.ppq-start)*beat*trackRate),end:Math.min(frames,Math.round(((n.t+n.duration)/raw.ppq-start)*beat*trackRate))};
  }).filter(n=>n.end>n.start);
 
  // Optional 1-2 frame multiplexed drum hits (never a 4th channel)
@@ -112,7 +114,7 @@ for(const file of sourceFiles){
   for(const d of raw.drums){
    const beatPos=d.t/raw.ppq-start;
    if(beatPos<0||beatPos>=bars*bar)continue;
-   const f0=Math.round(beatPos*beat*rate),len=d.kind==='hat'?1:(d.kind==='chip_kick'||d.kind==='chip_tom'?3:2);
+   const f0=Math.round(beatPos*beat*trackRate),len=d.kind==='hat'?1:(d.kind==='chip_kick'||d.kind==='chip_tom'?3:2);
    const targetCh=d.channel!==undefined?d.channel:(d.kind==='hat'?1:2);
    for(let k=0;k<len&&f0+k<frames;k++){
     const key=`${f0+k}:${targetCh}`;
@@ -122,11 +124,28 @@ for(const file of sourceFiles){
  }
 
  const registers=new Uint8Array(frames*14),sounding=[0,0,0],poly=[0,0,0],voiceEvents=[],last=[null,null,null];
- let noiseFrames=0,arpActiveFrames=0,vibActiveFrames=0,envActiveFrames=0,activeEnvShape=-1;
+ let noiseFrames=0,arpActiveFrames=0,vibActiveFrames=0,envActiveFrames=0,activeEnvShape=-1,activeEnvOwner=-1;
 
  for(let f=0;f<frames;f++){
   const b=f*14;registers[b+7]=63;registers[b+13]=255;
   let frameHwEnvUsed=false;
+  // Arbitrate single R13 hardware envelope across channels by hwPriority so bass_hw_saw keeps priority over lead_sync_saw
+  let hwOwnerChannel=-1,bestHwPrio=-1;
+  if(trackerMode){
+   for(let c=0;c<3;c++){
+    if(drumFrames.has(`${f}:${c}`))continue;
+    const activeC=notes.filter(n=>n.channel===c&&n.start<=f&&n.end>f).sort((a,b)=>a.pitch-b.pitch);
+    const nc=c===0?activeC.at(-1):c===2?activeC[0]:activeC[Math.floor(f/2)%Math.max(1,activeC.length)];
+    if(!nc)continue;
+    const defI=c===0?'lead_bright':c===1?(Array.isArray(nc.arp)&&nc.arp.length>1?'arp_harpsichord':'counter_lute'):'bass_bouncy';
+    const instC=INSTRUMENTS[nc.inst]||INSTRUMENTS[defI];
+    const ageC=f-nc.start;
+    if(instC.useHwEnv&&(instC.hwFrames===undefined||ageC<instC.hwFrames)){
+     const prio=instC.hwPriority??5;
+     if(prio>bestHwPrio){bestHwPrio=prio;hwOwnerChannel=c;}
+    }
+   }
+  }
   for(let c=0;c<3;c++){
    const active=notes.filter(n=>n.channel===c&&n.start<=f&&n.end>f).sort((a,b)=>a.pitch-b.pitch);
    if(active.length>1)poly[c]++;
@@ -157,7 +176,7 @@ for(const file of sourceFiles){
      if(left<3)volume=Math.max(0,volume-(3-left)*3);if(!seamless&&f>=frames-2)volume=0;
      const period=pitchToPeriod(n.pitch);
      registers[b+c*2]=period&255;registers[b+c*2+1]=period>>8;registers[b+8+c]=Math.max(0,Math.min(15,volume));registers[b+7]&=~(1<<c);displayNote=n.pitch;
-     const tickInBeat=f%(beat*rate),beatIndex=Math.floor(f/(beat*rate));
+     const tickInBeat=f%(beat*trackRate),beatIndex=Math.floor(f/(beat*trackRate));
      if(c===2&&['jig','train','seed-parade'].includes(s.id)&&beatIndex%2===1&&tickInBeat<2){registers[b+6]=10;registers[b+7]|=4;registers[b+7]&=~32;registers[b+10]=7;noiseFrames++;displayNote=null;}
     }else{
      const defaultInst=c===0?'lead_bright':c===1?(Array.isArray(n.arp)&&n.arp.length>1?'arp_harpsichord':'counter_lute'):'bass_bouncy';
@@ -179,7 +198,7 @@ for(const file of sourceFiles){
        vibActiveFrames++;
       }
      }
-     const useHwNow=inst.useHwEnv&&!frameHwEnvUsed&&(inst.hwFrames===undefined||age<inst.hwFrames);
+     const useHwNow=inst.useHwEnv&&c===hwOwnerChannel&&!frameHwEnvUsed&&(inst.hwFrames===undefined||age<inst.hwFrames);
      if(useHwNow){
       frameHwEnvUsed=true;envActiveFrames++;
       const shape=n.envShape||inst.envShape||12;
@@ -190,14 +209,15 @@ for(const file of sourceFiles){
       const toneMult=(shape===10||shape===14)?32:16;
       const tonePeriod=Math.max(1,Math.min(4095,envPeriod*(toneMult/2)));
       registers[b+11]=envPeriod&255;registers[b+12]=(envPeriod>>8)&255;
-      if(age===0||activeEnvShape!==shape){registers[b+13]=shape;activeEnvShape=shape;}
+      if(age===0||activeEnvShape!==shape||activeEnvOwner!==c){registers[b+13]=shape;activeEnvShape=shape;activeEnvOwner=c;}
       registers[b+c*2]=tonePeriod&255;registers[b+c*2+1]=tonePeriod>>8;
       registers[b+8+c]=16;
       registers[b+7]&=~(1<<c);
       displayNote=n.pitch;
      }else{
-      const envArr=inst.useHwEnv?(inst.tailEnv||[8,7,6]):(inst.env||[12]);
-      const envAge=inst.useHwEnv?Math.max(0,age-(inst.hwFrames||0)):age;
+      const displacedHw=inst.useHwEnv&&(inst.hwFrames===undefined||age<inst.hwFrames);
+      const envArr=inst.useHwEnv?(displacedHw?[14,13,13,12,12,11]:(inst.tailEnv||[8,7,6])):(inst.env||[12]);
+      const envAge=inst.useHwEnv?(displacedHw?age:Math.max(0,age-(inst.hwFrames||0))):age;
       let volume=envAge<envArr.length?envArr[envAge]:(inst.sustain??9);
       if(Array.isArray(inst.tremolo)&&envAge>=envArr.length){
        volume+=inst.tremolo[(envAge-envArr.length)%inst.tremolo.length];
@@ -223,28 +243,31 @@ for(const file of sourceFiles){
     }
    }
    if(displayNote!==last[c]?.pitch||(n&&last[c]&&n.id!==last[c].noteId)){
-    if(last[c]){last[c].duration=f/rate-last[c].start;delete last[c].noteId;voiceEvents.push(last[c]);}
-    last[c]=displayNote===null?null:{channel:c,pitch:displayNote,start:f/rate,duration:0,noteId:n?.id};
+    if(last[c]){last[c].duration=f/trackRate-last[c].start;delete last[c].noteId;voiceEvents.push(last[c]);}
+    last[c]=displayNote===null?null:{channel:c,pitch:displayNote,start:f/trackRate,duration:0,noteId:n?.id};
    }
   }
-  if(!frameHwEnvUsed)activeEnvShape=-1;
+  if(!frameHwEnvUsed){activeEnvShape=-1;activeEnvOwner=-1;}
  }
- for(const n of last)if(n){n.duration=frames/rate-n.start;delete n.noteId;voiceEvents.push(n);}
+ for(const n of last)if(n){n.duration=frames/trackRate-n.start;delete n.noteId;voiceEvents.push(n);}
 
- const bytes=ym(registers,raw.id,raw.model,loopFrame),decoded=readYM(bytes);
+ const bytes=ym(registers,raw.id,raw.model,loopFrame,trackRate),decoded=readYM(bytes);
  if(decoded.frames!==frames||decoded.clock!==clock||decoded.loop!==loopFrame)throw Error('YM roundtrip failed');
  for(let i=0;i<registers.length;i++)if(decoded.registers[i]!==registers[i])throw Error('Register roundtrip failed');
- const rendered=renderYM(decoded);let sum=0,peak=0;for(const sample of rendered.pcm){sum+=(sample/32768)**2;peak=Math.max(peak,Math.abs(sample)/32768);}
+ const rendered=renderYM({...decoded,rate:trackRate});let sum=0,peak=0;for(const sample of rendered.pcm){sum+=(sample/32768)**2;peak=Math.max(peak,Math.abs(sample)/32768);}
  const rms=Math.sqrt(sum/rendered.pcm.length),gain=Math.min(8,.11/Math.max(rms,1e-8),.9/Math.max(peak,1e-8));
  if(rms<.005||notes.length<(Number(raw.round)>=3?8:25))throw Error(raw.id+' is silent or sparse');
  const wave=Array.from({length:256},(_,j)=>{let p=0;for(let i=Math.floor(j*rendered.pcm.length/256);i<Math.floor((j+1)*rendered.pcm.length/256);i++)p=Math.max(p,Math.abs(rendered.pcm[i])/32768*gain);return Math.round(p*1000)/1000;});
- await writeFile(resolve(dest,raw.id+'.ym'),bytes);await writeFile(resolve(dest,raw.id+'.wav'),wav(rendered.pcm,rendered.rate,gain));await writeFile(resolve(dest,raw.id+'-ay.mid'),midi(voiceEvents,exactBpm,frames/rate,s.meter));
+ await writeFile(resolve(dest,raw.id+'.ym'),bytes);await writeFile(resolve(dest,raw.id+'.wav'),wav(rendered.pcm,rendered.rate,gain));await writeFile(resolve(dest,raw.id+'-ay.mid'),midi(voiceEvents,exactBpm,frames/trackRate,s.meter));
+ if(raw.cues)await writeFile(resolve(dest,raw.id+'-cues.json'),JSON.stringify(raw.cues,null,2));
  const copySuffixes=s.source==='ace-step'?['-raw.mid']:['-raw.mid','-primer.mid'];
  for(const suffix of copySuffixes){
   try{await copyFile(resolve(input,raw.id+suffix),resolve(dest,raw.id+suffix));}catch(e){if(suffix==='-raw.mid')throw e;}
  }
- const stats={sourceNotes:notes.length,voiceOccupancy:sounding.map(n=>Math.round(n/frames*100)),polyphonyReductionFrames:poly,noiseFrames,arpFrames:arpActiveFrames,vibratoFrames:vibActiveFrames,hwEnvelopeFrames:envActiveFrames,loopFrame,rms,peak,gain,frames,clock,registerRate:rate,generatedEvents:raw.generatedEvents};
- const record={id:raw.id,family:s.id,title:s.title,variant:raw.variant,brief:s.brief,tags:s.tags,bpm:s.bpm,meter:s.meter.join('/'),duration:rendered.pcm.length/rendered.rate,loopFrame,loopStart:Number((loopFrame/rate).toFixed(3)),seamlessLoop:seamless,seed:raw.seed,temperature:raw.temperature,model:raw.model,modelRevision:raw.modelRevision,codeRevision:raw.codeRevision,promptSeconds:raw.promptTicks/raw.ppq*beat,promptIncluded:false,stats,waveform:wave,notes:voiceEvents,files:{audio:raw.id+'.wav',ym:raw.id+'.ym',midi:raw.id+'-ay.mid',raw:raw.id+'-raw.mid',primer:raw.id+'-primer.mid'},sha256:createHash('sha256').update(bytes).digest('hex')};
+ const stats={sourceNotes:notes.length,voiceOccupancy:sounding.map(n=>Math.round(n/frames*100)),polyphonyReductionFrames:poly,noiseFrames,arpFrames:arpActiveFrames,vibratoFrames:vibActiveFrames,hwEnvelopeFrames:envActiveFrames,loopFrame,rms,peak,gain,frames,clock,registerRate:Number(trackRate.toFixed(4)),generatedEvents:raw.generatedEvents};
+ const record={id:raw.id,family:s.id,title:s.title,variant:raw.variant,brief:s.brief,tags:s.tags,bpm:s.bpm,meter:s.meter.join('/'),duration:Number((frames/trackRate).toFixed(3)),loopFrame,loopStart:Number((loopFrame/trackRate).toFixed(3)),seamlessLoop:seamless,seed:raw.seed,temperature:raw.temperature,model:raw.model,modelRevision:raw.modelRevision,codeRevision:raw.codeRevision,promptSeconds:raw.promptTicks/raw.ppq*beat,promptIncluded:false,stats,waveform:wave,notes:voiceEvents,files:{audio:raw.id+'.wav',ym:raw.id+'.ym',midi:raw.id+'-ay.mid',raw:raw.id+'-raw.mid',primer:raw.id+'-primer.mid'},sha256:createHash('sha256').update(bytes).digest('hex')};
+ if(raw.cues){record.files.cues=raw.id+'-cues.json';record.frameRate=Number(trackRate.toFixed(4));}
+ if(raw.blockProfiles)record.blockProfiles=raw.blockProfiles;
  record.source=s.source||'original-primers';record.sampler=raw.sampler||'upstream';
  if(s.source==='ace-step')delete record.files.primer;
  if(s.seedFile){record.seedFile=s.seedFile;record.seedSha256=s.seedSha256;record.files.seed=raw.id+'-seed.mid';await copyFile(resolve(input,raw.id+'-seed.mid'),resolve(dest,record.files.seed));}

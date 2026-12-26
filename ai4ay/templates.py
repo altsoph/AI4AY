@@ -73,7 +73,7 @@ class Templates:
                 item['meter'] = list(map(int, meter.split('/')))
             inst_prof = request.get('instrumentProfile')
             if inst_prof:
-                if inst_prof not in {'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth'}:
+                if inst_prof not in {'auto_diverse','classic_reed_flute','music_box_celesta','baritone_cello_duet','harpsichord_consort','bowed_swell_echo','demoscene_saw_synth','orchestral_journey'}:
                     raise AppError(400, 'Invalid instrument profile')
                 item['instrumentProfile'] = inst_prof
             seed_arch = request.get('seedArchetype')
@@ -81,6 +81,20 @@ class Templates:
                 if seed_arch not in {'auto_diverse','fanfare_leap','lyrical_cantilena','baroque_motor_16th','descending_sequence','syncopated_riff','pendulum_pedal_hook','dorian_folk_turn','anacrusis_hornpipe','compound_jig_6_8','pastoral_siciliana_6_8','courtly_waltz_3_4','from_template'}:
                     raise AppError(400, 'Invalid opening seed style')
                 item['seedArchetype'] = seed_arch
+            raw_fps = request.get('frameRate')
+            if raw_fps not in (None, ''):
+                try:
+                    fps_val = round(float(raw_fps), 6)
+                except (TypeError, ValueError):
+                    raise AppError(400, 'Invalid frame rate')
+                if not 48.0 <= fps_val <= 60.5:
+                    raise AppError(400, 'Invalid frame rate')
+                item['frameRate'] = fps_val
+            stereo_mode = request.get('stereoMode')
+            if stereo_mode:
+                if stereo_mode not in {'acb', 'abc', 'mono'}:
+                    raise AppError(400, 'Invalid stereo mode')
+                item['stereoMode'] = stereo_mode
             if request.get('clearPrimer'):
                 item.pop('primerBase64', None); item.pop('primerName', None)
             if request.get('primerBase64'):

@@ -7,11 +7,20 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from ai4ay.storage import Library, read_json
+from ai4ay.zx_export import (
+    build_cues_fallback,
+    generate_z80_player_asm,
+    parse_ym_bytes,
+    validate_vt2,
+    ym_to_ayz,
+    ym_to_vt2,
+)
 
 EXCLUDED_CAVEATS = {
     'r101-heritage-wonderful-caprice-1',
@@ -68,6 +77,12 @@ ENSEMBLE_MAP = {
         'Demoscene R13 analog sawtooth synth bass + razor lead',
         'Пила-бас R13',
         'Демосцена · аналоговый пила-бас R13 + острый лид',
+    ),
+    'orchestral_journey': (
+        'Multi-ensemble',
+        'Multi-ensemble chapter rotation across structural sections',
+        'Смена ансамблей',
+        'Поглавная смена ансамблей AY между разделами формы',
     ),
 }
 
@@ -144,6 +159,30 @@ def find_ffmpeg():
         if cand and Path(cand).exists():
             return str(cand)
     raise FileNotFoundError('ffmpeg not found in .runtime/ or PATH')
+
+
+def find_node():
+    for cand in [ROOT / '.runtime/node.exe', ROOT / '.runtime/node', shutil.which('node')]:
+        if cand and Path(cand).exists():
+            return str(cand)
+    raise FileNotFoundError('node not found in .runtime/ or PATH')
+
+
+def load_existing_gallery_tracks(dest: Path) -> list[dict]:
+    """Load existing curated finalists (including embedded 3-channel piano-roll notes) when data/ is absent."""
+    html_path = dest / 'index.html'
+    if html_path.exists():
+        html_text = html_path.read_text(encoding='utf8')
+        m = re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>', html_text, flags=re.S)
+        if m:
+            raw = m.group(1).replace('<\\/', '</')
+            parsed = json.loads(raw)
+            if parsed.get('tracks'):
+                return parsed['tracks']
+    tracks_path = dest / 'tracks.json'
+    if tracks_path.exists():
+        return read_json(tracks_path, {}).get('tracks', [])
+    return []
 
 
 def compact_notes_for_roll(gen_record, duration_sec):
@@ -705,11 +744,12 @@ footer {
 }
 
 @media (max-width: 960px) {
-  .hero { grid-template-columns: 1fr; gap: 20px; }
+  .hero { grid-template-columns: minmax(0, 1fr); gap: 20px; }
   .metrics-strip { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 16px; }
-  .gallery-grid { grid-template-columns: 1fr; gap: 24px; }
-  .stage { position: static; order: -1; }
-  .docs-cols { grid-template-columns: 1fr; gap: 24px; }
+  .gallery-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .stage { position: static; order: -1; min-width: 0; }
+  .docs-cols { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .doc-block { min-width: 0; }
   .track-list { max-height: 420px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -808,6 +848,11 @@ footer {
         <button type="button" id="prev-btn" data-en="Prev" data-ru="Пред.">Prev</button>
         <button type="button" id="play-btn" class="primary" data-en="Play" data-ru="Слушать">Play</button>
         <button type="button" id="next-btn" data-en="Next" data-ru="След.">Next</button>
+        <select id="stage-mode" aria-label="Stereo stage">
+          <option value="stereo" data-en="Stereo · ACB" data-ru="Стерео · ACB">Stereo · ACB</option>
+          <option value="narrow" data-en="Narrow stereo" data-ru="Узкое стерео">Narrow stereo</option>
+          <option value="mono" data-en="Mono" data-ru="Моно">Mono</option>
+        </select>
         <label class="loop-toggle">
           <input type="checkbox" id="loop-chk" checked>
           <span data-en="Seamless loop" data-ru="Бесшовная петля">Seamless loop</span>
@@ -866,15 +911,19 @@ footer {
     <div class="docs-cols">
       <div class="doc-block">
         <h3 data-en="Play on real ZX Spectrum / Atari ST hardware or emulators" data-ru="Воспроизведение на реальном железе и в эмуляторах">Play on real ZX Spectrum / Atari ST hardware or emulators</h3>
-        <p data-en="Every track in this gallery ships in three synchronized formats under media/ with SHA-256 verification in tracks.json:"
-           data-ru="Каждый трек в этой галерее доступен сразу в трёх синхронных форматах с контрольными суммами SHA-256 в tracks.json:">Every track in this gallery ships in three synchronized formats under media/ with SHA-256 verification in tracks.json:</p>
+        <p data-en="Every track in this gallery ships in five synchronized formats under media/ with SHA-256 verification in tracks.json:"
+           data-ru="Каждый трек в этой галерее доступен в пяти синхронных форматах с контрольными суммами SHA-256 в tracks.json:">Every track in this gallery ships in five synchronized formats under media/ with SHA-256 verification in tracks.json:</p>
         <ul>
-          <li data-en="YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with seamless loop frame pointer, ready for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains."
-              data-ru="YM6 (.ym) — точный 50-герцовый поток 14 регистров чипа (частота 1.7734 МГц) с указателем кадра бесшовной петли для эмуляторов и аппаратных плееров.">YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with seamless loop frame pointer, ready for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains.</li>
+          <li data-en="MP3 (.mp3) — cycle-accurate ACB stereo AY-3-8910 render via Ayumi (Ch A left, Ch C center, Ch B right)."
+              data-ru="MP3 (.mp3) — стереорендер ACB через точный эмулятор чипа Ayumi (канал A слева, C по центру, B справа).">MP3 (.mp3) — cycle-accurate ACB stereo AY-3-8910 render via Ayumi (Ch A left, Ch C center, Ch B right).</li>
+          <li data-en="YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with loop frame pointer for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains."
+              data-ru="YM6 (.ym) — точный 50-герцовый поток 14 регистров чипа (частота 1.7734 МГц) с указателем кадра петли для эмуляторов и аппаратных плееров.">YM6 (.ym) — raw 50 Hz 14-register dumps (1.7734 MHz ZX Spectrum clock) with loop frame pointer for Ayumi, ZX Spectrum / Atari ST players, and PSG toolchains.</li>
+          <li data-en="VT2 (.vt2) — Vortex Tracker II text module (PT3.7 compatible) with hardware R13 shapes, tone+noise plectrum/drum masks, deduplicated bar patterns, and loop marker."
+              data-ru="VT2 (.vt2) — текстовый модуль Vortex Tracker II (совместим с компиляцией в PT3.7) с формами R13, шумовыми масками, дедупликацией паттернов и точкой возврата L.">VT2 (.vt2) — Vortex Tracker II text module (PT3.7 compatible) with hardware R13 shapes, tone+noise plectrum/drum masks, deduplicated bar patterns, and loop marker.</li>
+          <li data-en="Z80 AYZ1 (.ayz + ai4ay_z80_player.asm) — bit-exact lossless compact Z80 register stream (~75% smaller than YM6) paired with a 115-byte sjasmplus/pasmo IM 1 / IM 2 Z80 player (~215 T-states avg) exposing beat/bar/chapter sync flags."
+              data-ru="Z80 AYZ1 (.ayz + ai4ay_z80_player.asm) — побитово точный компактный поток регистров (~в 4 раза меньше YM6) и готовый Z80-плеер для sjasmplus/pasmo (~215 тактов в среднем) с флагами синхронизации долей и глав.">Z80 AYZ1 (.ayz + ai4ay_z80_player.asm) — bit-exact lossless compact Z80 register stream (~75% smaller than YM6) paired with a 115-byte sjasmplus/pasmo IM 1 / IM 2 Z80 player (~215 T-states avg) exposing beat/bar/chapter sync flags.</li>
           <li data-en="MIDI (.mid) — 3-channel symbolic score (Ch 1 Lead, Ch 2 Counterpoint/Double, Ch 3 Bass) for DAW or tracker import."
               data-ru="MIDI (.mid) — трёхканальная символьная партитура (канал 1 — лид, канал 2 — контрапункт/унисон, канал 3 — бас) для импорта в DAW или трекер.">MIDI (.mid) — 3-channel symbolic score (Ch 1 Lead, Ch 2 Counterpoint/Double, Ch 3 Bass) for DAW or tracker import.</li>
-          <li data-en="MP3 (.mp3) — cycle-accurate AY-3-8910 offline render via Ayumi."
-              data-ru="MP3 (.mp3) — аудиорендер через точный эмулятор чипа Ayumi (AY-3-8910).">MP3 (.mp3) — cycle-accurate AY-3-8910 offline render via Ayumi.</li>
         </ul>
       </div>
       <div class="doc-block">
@@ -922,6 +971,45 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
   const playhead = document.getElementById('playhead');
   const formStrip = document.getElementById('form-strip');
   const langSel = document.getElementById('lang');
+  const stageModeSel = document.getElementById('stage-mode');
+
+  let stereoCtx = null, stereoGains = null;
+  function applyStereoStage(mode) {
+    if (location.protocol === 'file:') return;
+    if (!stereoCtx) {
+      if (mode === 'stereo') return;
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return;
+      stereoCtx = new Ctx();
+      const src = stereoCtx.createMediaElementSource(audio);
+      const split = stereoCtx.createChannelSplitter(2);
+      const merge = stereoCtx.createChannelMerger(2);
+      const gLL = stereoCtx.createGain(), gLR = stereoCtx.createGain();
+      const gRL = stereoCtx.createGain(), gRR = stereoCtx.createGain();
+      split.connect(gLL, 0); split.connect(gLR, 0);
+      split.connect(gRL, 1); split.connect(gRR, 1);
+      gLL.connect(merge, 0, 0); gRL.connect(merge, 0, 0);
+      gLR.connect(merge, 0, 1); gRR.connect(merge, 0, 1);
+      src.connect(split); merge.connect(stereoCtx.destination);
+      stereoGains = { gLL, gLR, gRL, gRR };
+    }
+    if (stereoCtx.state === 'suspended') stereoCtx.resume().catch(() => {});
+    const m = mode === 'mono' ? [0.5, 0.5, 0.5, 0.5] : (mode === 'narrow' ? [0.78, 0.22, 0.22, 0.78] : [1, 0, 0, 1]);
+    stereoGains.gLL.gain.value = m[0]; stereoGains.gRL.gain.value = m[1];
+    stereoGains.gLR.gain.value = m[2]; stereoGains.gRR.gain.value = m[3];
+  }
+  if (stageModeSel) {
+    const savedMode = localStorage.getItem('ai4ay-stage-mode');
+    if (['stereo', 'narrow', 'mono'].includes(savedMode)) stageModeSel.value = savedMode;
+    stageModeSel.onchange = () => {
+      localStorage.setItem('ai4ay-stage-mode', stageModeSel.value);
+      applyStereoStage(stageModeSel.value);
+    };
+    audio.addEventListener('play', () => {
+      if (stageModeSel.value !== 'stereo') applyStereoStage(stageModeSel.value);
+      else if (stereoCtx && stereoCtx.state === 'suspended') stereoCtx.resume().catch(() => {});
+    });
+  }
 
   function fmtTime(sec) {
     if (!Number.isFinite(sec) || sec < 0) return '0:00';
@@ -1050,11 +1138,15 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
     });
 
     const dl = document.getElementById('downloads');
-    dl.innerHTML = `
-      <a href="${t.files.mp3}" download>${lang === 'ru' ? 'Скачать MP3 (AY-3-8910)' : 'Download MP3 (AY-3-8910)'}</a>
-      <a href="${t.files.ym}" download>${lang === 'ru' ? 'Скачать YM6 (регистры 50 Гц)' : 'Download YM6 (50 Hz registers)'}</a>
-      <a href="${t.files.midi}" download>${lang === 'ru' ? 'Скачать MIDI (3 канала)' : 'Download MIDI (3 channels)'}</a>
-    `;
+    const ayzKb = t.ayzBytes ? ` (${Math.max(1, Math.round(t.ayzBytes / 1024))} KB)` : '';
+    dl.innerHTML = [
+      `<a href="${t.files.mp3}" download>${lang === 'ru' ? 'MP3 (стерео AY)' : 'MP3 (Stereo AY)'}</a>`,
+      `<a href="${t.files.ym}" download>${lang === 'ru' ? 'YM6 (50 Гц)' : 'YM6 (50 Hz)'}</a>`,
+      t.files.vt2 ? `<a href="${t.files.vt2}" download>VT2 (Vortex Tracker)</a>` : '',
+      t.files.ayz ? `<a href="${t.files.ayz}" download>${lang === 'ru' ? 'Z80 поток .ayz' + ayzKb : 'Z80 stream .ayz' + ayzKb}</a>` : '',
+      t.files.z80Asm ? `<a href="${t.files.z80Asm}" download>${lang === 'ru' ? 'Плеер Z80 .asm' : 'Z80 player .asm'}</a>` : '',
+      `<a href="${t.files.midi}" download>${lang === 'ru' ? 'MIDI (3 кан.)' : 'MIDI (3-ch)'}</a>`,
+    ].filter(Boolean).join('');
 
     totTimeEl.textContent = fmtTime(t.duration);
     if (reloadAudio) {
@@ -1239,30 +1331,62 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
 """
 
 
+def render_stereo_wavs_from_ym(node_bin: str, ym_jobs: list[dict]):
+    """Batch-render YM6 files into 2-channel ACB stereo WAVs using pinned tools/generation/render_ayumi.mjs."""
+    if not ym_jobs:
+        return
+    with tempfile.NamedTemporaryFile('w', suffix='.json', delete=False, encoding='utf8') as tf:
+        json.dump(ym_jobs, tf)
+        batch_path = Path(tf.name)
+    try:
+        subprocess.run(
+            [node_bin, str(ROOT / 'tools/generation/render_ayumi.mjs'), '--batch-json', str(batch_path)],
+            cwd=ROOT,
+            check=True,
+        )
+    finally:
+        batch_path.unlink(missing_ok=True)
+
+
+def emit_zx_files_for_track(dest: Path, tid: str, title_en: str, bpm_val: float, meter_str: str, form_summary: str) -> dict:
+    """Compile .vt2 and bit-exact lossless .ayz hardware files from dest/media/<tid>.ym."""
+    ym_path = dest / f'media/{tid}.ym'
+    song = parse_ym_bytes(ym_path.read_bytes())
+    m_parts = tuple(int(x) for x in meter_str.split('/', 1))
+    vt2_text = ym_to_vt2(song, title=title_en, author='AI4AY', bpm=float(bpm_val), meter=m_parts)
+    validate_vt2(vt2_text)
+    cues = build_cues_fallback(song, bpm=float(bpm_val), meter=meter_str, form_summary=form_summary)
+    ayz_bytes = ym_to_ayz(song, cues=cues)
+    vt2_rel = f'media/{tid}.vt2'
+    ayz_rel = f'media/{tid}.ayz'
+    (dest / vt2_rel).write_text(vt2_text, encoding='utf8')
+    (dest / ayz_rel).write_bytes(ayz_bytes)
+    return dict(vt2_rel=vt2_rel, ayz_rel=ayz_rel, ayz_len=len(ayz_bytes), ym_len=ym_path.stat().st_size)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--dest', type=Path, default=ROOT / 'gallery')
-    parser.add_argument('--bitrate', default='96k')
+    parser.add_argument('--bitrate', default='128k')
     parser.add_argument('--max-round', type=int, default=108, help='Highest round to include (prevents leaking an active review batch)')
-    parser.add_argument('--reencode', action='store_true', help='Force re-encoding MP3 files and refreshing ID3 metadata')
+    parser.add_argument('--reencode', action='store_true', help='Force re-rendering ACB stereo MP3 files from YM6 via Ayumi and refreshing ID3 metadata')
+    parser.add_argument('--from-gallery', action='store_true', help='Rebuild directly from existing gallery/media/*.ym without requiring local data/')
     args = parser.parse_args()
 
     ffmpeg = find_ffmpeg()
-    library = Library(args.data)
-    manifest = library.manifest()
-    feedback = library.feedback()
-    picked = select_finalists(manifest, feedback, max_round=args.max_round, data_dir=args.data)
-    if not picked:
-        raise SystemExit('No selected finalists found.')
-
+    node_bin = find_node()
     dest = args.dest
     media_dir = dest / 'media'
     media_dir.mkdir(parents=True, exist_ok=True)
-    expected_ids = {tid for _, _, _, tid, _, _ in picked}
-    for old_f in media_dir.iterdir():
-        if old_f.stem not in expected_ids:
-            old_f.unlink()
+
+    picked = []
+    if not args.from_gallery and (args.data / 'public/manifest.json').exists():
+        library = Library(args.data)
+        manifest = library.manifest()
+        if manifest.get('tracks'):
+            feedback = library.feedback()
+            picked = select_finalists(manifest, feedback, max_round=args.max_round, data_dir=args.data)
 
     # Copy 09-Alien brand icons & 1280x640 Open Graph social preview into gallery/
     brand_dir = ROOT / 'assets/brand'
@@ -1274,107 +1398,218 @@ def main():
         if (brand_dir / 'social-preview.png').exists():
             shutil.copy2(brand_dir / 'social-preview.png', dest / 'og-preview.png')
 
-    # Assign chronological Roman numerals (I / II / III) to multi-version themes regardless of playlist interleaving
-    slug_members = collections.defaultdict(list)
-    for _, _, rnd, tid, _, _ in picked:
-        slug_members[extract_theme_slug(tid)].append((rnd, tid))
-    for slug in slug_members:
-        slug_members[slug].sort()
-    roman_numerals = {1: 'I', 2: 'II', 3: 'III', 4: 'IV'}
+    z80_asm_rel = 'media/ai4ay_z80_player.asm'
+    (dest / z80_asm_rel).write_text(
+        generate_z80_player_asm('track.ayz', title='AI4AY Gallery Track (replace INCBIN filename)', frame_rate=50.0),
+        encoding='utf8',
+    )
 
     gallery_tracks = []
-    for rating, _, rnd, tid, track, rev in picked:
-        gen = find_generated_record(args.data, track)
-        style = gen.get('style', {})
-        slug = extract_theme_slug(tid)
-        members = slug_members[slug]
-        ver_idx = members.index((rnd, tid)) + 1
-        ver_suffix = f' ({roman_numerals.get(ver_idx, ver_idx)})' if len(members) > 1 else ''
+    if picked:
+        expected_ids = {tid for _, _, _, tid, _, _ in picked}
+        for old_f in media_dir.iterdir():
+            if old_f.stem not in expected_ids and old_f.name != 'ai4ay_z80_player.asm':
+                old_f.unlink()
 
-        base_en = ENGLISH_TITLES.get(slug) or slug.replace('-', ' ').title()
-        title_en = base_en + ver_suffix
-        title_ru = track['title'].split('·')[0].strip() + ver_suffix
+        # Assign chronological Roman numerals (I / II / III) to multi-version themes regardless of playlist interleaving
+        slug_members = collections.defaultdict(list)
+        for _, _, rnd, tid, _, _ in picked:
+            slug_members[extract_theme_slug(tid)].append((rnd, tid))
+        for slug in slug_members:
+            slug_members[slug].sort()
+        roman_numerals = {1: 'I', 2: 'II', 3: 'III', 4: 'IV'}
 
-        source_generic = 'zx-heritage' if track['source'] == 'dizzy-heritage' else 'skytnt'
-        raw_macro = style.get('form') or ''
-        macro_slug, form_en, form_ru = MACRO_GENERIC_MAP.get(
-            raw_macro,
-            ('zx_structured_form', 'Looped multi-section AY macrostructure', 'Многочастная зацикленная макроструктура AY'),
-        )
-        feat_mode = gen.get('featureMode') or style.get('featureMode') or ('synergy' if rnd >= 106 else 'classic')
-        inst_prof = gen.get('instrumentProfile') or style.get('instrumentProfile') or 'classic_reed_flute'
-        ens_short_en, ens_full_en, ens_short_ru, ens_full_ru = ENSEMBLE_MAP.get(
-            inst_prof,
-            ENSEMBLE_MAP['classic_reed_flute'],
-        )
+        with tempfile.TemporaryDirectory(prefix='ai4ay-gal-wav-') as tmp_wav_dir:
+            tmp_wav_root = Path(tmp_wav_dir)
+            ym_render_jobs = []
+            staged_items = []
+            for rating, _, rnd, tid, track, rev in picked:
+                ym_src = args.data / 'public' / track['files']['ym']
+                mid_src = args.data / 'public' / track['files']['midi']
+                ym_rel = f'media/{tid}.ym'
+                mid_rel = f'media/{tid}.mid'
+                mp3_rel = f'media/{tid}.mp3'
+                shutil.copy2(ym_src, dest / ym_rel)
+                shutil.copy2(mid_src, dest / mid_rel)
+                stereo_wav = tmp_wav_root / f'{tid}.wav'
+                if args.reencode or not (dest / mp3_rel).exists():
+                    ym_render_jobs.append(dict(
+                        ym=str(dest / ym_rel),
+                        out=str(stereo_wav),
+                        duration=float(track.get('duration', 0)),
+                        stereoMode='acb',
+                    ))
+                staged_items.append((rating, rnd, tid, track, stereo_wav))
 
-        meter_arr = style.get('meter') or track.get('meter') or [4, 4]
-        meter_str = f'{meter_arr[0]}/{meter_arr[1]}'
-        bpm_val = round(float(style.get('exactBpm') or style.get('bpm') or track.get('bpm') or 115), 1)
-        if bpm_val.is_integer():
-            bpm_val = int(bpm_val)
-        key_str = style.get('key', track.get('key', 'C Major'))
+            render_stereo_wavs_from_ym(node_bin, ym_render_jobs)
 
-        brief_en = build_english_brief(key_str, bpm_val, meter_str, source_generic, form_en, feat_mode, inst_prof=inst_prof)
-        brief_ru = sanitize_ru_text(gen.get('musicalBrief') or style.get('brief') or track.get('brief', ''))
+            for rating, rnd, tid, track, stereo_wav in staged_items:
+                gen = find_generated_record(args.data, track)
+                style = gen.get('style', {})
+                slug = extract_theme_slug(tid)
+                members = slug_members[slug]
+                ver_idx = members.index((rnd, tid)) + 1
+                ver_suffix = f' ({roman_numerals.get(ver_idx, ver_idx)})' if len(members) > 1 else ''
 
-        wav_src = args.data / 'public' / track['files']['ayumi']
-        ym_src = args.data / 'public' / track['files']['ym']
-        mid_src = args.data / 'public' / track['files']['midi']
+                base_en = ENGLISH_TITLES.get(slug) or slug.replace('-', ' ').title()
+                title_en = base_en + ver_suffix
+                title_ru = track['title'].split('·')[0].strip() + ver_suffix
 
-        mp3_rel = f'media/{tid}.mp3'
-        ym_rel = f'media/{tid}.ym'
-        mid_rel = f'media/{tid}.mid'
+                source_generic = 'zx-heritage' if track['source'] == 'dizzy-heritage' else 'skytnt'
+                raw_macro = style.get('form') or ''
+                macro_slug, form_en, form_ru = MACRO_GENERIC_MAP.get(
+                    raw_macro,
+                    ('zx_structured_form', 'Looped multi-section AY macrostructure', 'Многочастная зацикленная макроструктура AY'),
+                )
+                feat_mode = gen.get('featureMode') or style.get('featureMode') or ('synergy' if rnd >= 106 else 'classic')
+                inst_prof = gen.get('instrumentProfile') or style.get('instrumentProfile') or 'classic_reed_flute'
+                ens_short_en, ens_full_en, ens_short_ru, ens_full_ru = ENSEMBLE_MAP.get(
+                    inst_prof,
+                    ENSEMBLE_MAP['classic_reed_flute'],
+                )
 
-        # Re-tag MP3s cleanly in English without franchise names if missing or --reencode requested
-        if args.reencode or not (dest / mp3_rel).exists():
-            subprocess.run([
-                ffmpeg, '-y', '-loglevel', 'error',
-                '-i', str(wav_src),
-                '-ac', '1', '-ar', '44100', '-b:a', args.bitrate,
-                '-metadata', f'title={title_en}',
-                '-metadata', 'artist=AI4AY (AY-3-8910 / Ayumi)',
-                '-metadata', 'album=AI4AY ZX Spectrum Chiptune Finalists',
-                str(dest / mp3_rel),
-            ], check=True)
-        shutil.copy2(ym_src, dest / ym_rel)
-        shutil.copy2(mid_src, dest / mid_rel)
+                meter_arr = style.get('meter') or track.get('meter') or [4, 4]
+                meter_str = f'{meter_arr[0]}/{meter_arr[1]}'
+                bpm_val = round(float(style.get('exactBpm') or style.get('bpm') or track.get('bpm') or 115), 1)
+                if bpm_val.is_integer():
+                    bpm_val = int(bpm_val)
+                key_str = style.get('key', track.get('key', 'C Major'))
 
-        gallery_tracks.append(dict(
-            id=tid,
-            titleEn=title_en,
-            titleRu=title_ru,
-            source=source_generic,
-            model=gen.get('model', track.get('model', '')),
-            rating=rating,
-            key=key_str,
-            bpm=bpm_val,
-            meter=meter_str,
-            duration=round(float(track.get('duration', 0)), 2),
-            instrumentProfile=inst_prof,
-            ensembleShortEn=ens_short_en,
-            ensembleShortRu=ens_short_ru,
-            ensembleLabelEn=ens_full_en,
-            ensembleLabelRu=ens_full_ru,
-            macrostructure=macro_slug,
-            formLabelEn=form_en,
-            formLabelRu=form_ru,
-            formSummary=gen.get('formSummary', track.get('formSummary', '')),
-            briefEn=brief_en,
-            briefRu=brief_ru,
-            seed=gen.get('seed'),
-            files=dict(mp3=mp3_rel, ym=ym_rel, midi=mid_rel),
-            sha256=dict(
-                mp3=sha256_file(dest / mp3_rel),
-                ym=sha256_file(dest / ym_rel),
-                midi=sha256_file(dest / mid_rel),
-            ),
-            notes=compact_notes_for_roll(gen, float(track.get('duration', 0))),
-        ))
+                brief_en = build_english_brief(key_str, bpm_val, meter_str, source_generic, form_en, feat_mode, inst_prof=inst_prof)
+                brief_ru = sanitize_ru_text(gen.get('musicalBrief') or style.get('brief') or track.get('brief', ''))
+
+                mp3_rel = f'media/{tid}.mp3'
+                ym_rel = f'media/{tid}.ym'
+                mid_rel = f'media/{tid}.mid'
+
+                if stereo_wav.exists():
+                    subprocess.run([
+                        ffmpeg, '-y', '-loglevel', 'error',
+                        '-i', str(stereo_wav),
+                        '-ac', '2', '-ar', '44100', '-b:a', args.bitrate,
+                        '-metadata', f'title={title_en}',
+                        '-metadata', 'artist=AI4AY (AY-3-8910 / Ayumi Stereo ACB)',
+                        '-metadata', 'album=AI4AY ZX Spectrum Chiptune Finalists',
+                        str(dest / mp3_rel),
+                    ], check=True)
+
+                form_sum = gen.get('formSummary', track.get('formSummary', ''))
+                zx_info = emit_zx_files_for_track(dest, tid, title_en, float(bpm_val), meter_str, form_sum)
+
+                gallery_tracks.append(dict(
+                    id=tid,
+                    titleEn=title_en,
+                    titleRu=title_ru,
+                    source=source_generic,
+                    model=gen.get('model', track.get('model', '')),
+                    rating=rating,
+                    key=key_str,
+                    bpm=bpm_val,
+                    meter=meter_str,
+                    duration=round(float(track.get('duration', 0)), 2),
+                    stereo='ACB',
+                    instrumentProfile=inst_prof,
+                    ensembleShortEn=ens_short_en,
+                    ensembleShortRu=ens_short_ru,
+                    ensembleLabelEn=ens_full_en,
+                    ensembleLabelRu=ens_full_ru,
+                    macrostructure=macro_slug,
+                    formLabelEn=form_en,
+                    formLabelRu=form_ru,
+                    formSummary=form_sum,
+                    briefEn=brief_en,
+                    briefRu=brief_ru,
+                    seed=gen.get('seed'),
+                    ymBytes=zx_info['ym_len'],
+                    ayzBytes=zx_info['ayz_len'],
+                    files=dict(
+                        mp3=mp3_rel,
+                        ym=ym_rel,
+                        vt2=zx_info['vt2_rel'],
+                        ayz=zx_info['ayz_rel'],
+                        z80Asm=z80_asm_rel,
+                        midi=mid_rel,
+                    ),
+                    sha256=dict(
+                        mp3=sha256_file(dest / mp3_rel),
+                        ym=sha256_file(dest / ym_rel),
+                        vt2=sha256_file(dest / zx_info['vt2_rel']),
+                        ayz=sha256_file(dest / zx_info['ayz_rel']),
+                        z80Asm=sha256_file(dest / z80_asm_rel),
+                        midi=sha256_file(dest / mid_rel),
+                    ),
+                    notes=compact_notes_for_roll(gen, float(track.get('duration', 0))),
+                ))
+    else:
+        existing = load_existing_gallery_tracks(dest)
+        if not existing:
+            raise SystemExit('No selected finalists found in data/ or existing gallery/.')
+        with tempfile.TemporaryDirectory(prefix='ai4ay-gal-wav-') as tmp_wav_dir:
+            tmp_wav_root = Path(tmp_wav_dir)
+            ym_render_jobs = []
+            for entry in existing:
+                tid = entry['id']
+                ym_rel = entry['files']['ym']
+                mp3_rel = entry['files']['mp3']
+                if args.reencode or not (dest / mp3_rel).exists():
+                    ym_render_jobs.append(dict(
+                        ym=str(dest / ym_rel),
+                        out=str(tmp_wav_root / f'{tid}.wav'),
+                        duration=float(entry.get('duration', 0)),
+                        stereoMode='acb',
+                    ))
+            render_stereo_wavs_from_ym(node_bin, ym_render_jobs)
+
+            for entry in existing:
+                tid = entry['id']
+                title_en = entry['titleEn']
+                mp3_rel = entry['files']['mp3']
+                ym_rel = entry['files']['ym']
+                mid_rel = entry['files']['midi']
+                stereo_wav = tmp_wav_root / f'{tid}.wav'
+                if stereo_wav.exists():
+                    subprocess.run([
+                        ffmpeg, '-y', '-loglevel', 'error',
+                        '-i', str(stereo_wav),
+                        '-ac', '2', '-ar', '44100', '-b:a', args.bitrate,
+                        '-metadata', f'title={title_en}',
+                        '-metadata', 'artist=AI4AY (AY-3-8910 / Ayumi Stereo ACB)',
+                        '-metadata', 'album=AI4AY ZX Spectrum Chiptune Finalists',
+                        str(dest / mp3_rel),
+                    ], check=True)
+                zx_info = emit_zx_files_for_track(
+                    dest,
+                    tid,
+                    title_en,
+                    float(entry['bpm']),
+                    entry['meter'],
+                    entry.get('formSummary', ''),
+                )
+                updated = dict(entry)
+                updated['stereo'] = 'ACB'
+                updated['ymBytes'] = zx_info['ym_len']
+                updated['ayzBytes'] = zx_info['ayz_len']
+                updated['files'] = dict(
+                    mp3=mp3_rel,
+                    ym=ym_rel,
+                    vt2=zx_info['vt2_rel'],
+                    ayz=zx_info['ayz_rel'],
+                    z80Asm=z80_asm_rel,
+                    midi=mid_rel,
+                )
+                updated['sha256'] = dict(
+                    mp3=sha256_file(dest / mp3_rel),
+                    ym=sha256_file(dest / ym_rel),
+                    vt2=sha256_file(dest / zx_info['vt2_rel']),
+                    ayz=sha256_file(dest / zx_info['ayz_rel']),
+                    z80Asm=sha256_file(dest / z80_asm_rel),
+                    midi=sha256_file(dest / mid_rel),
+                )
+                gallery_tracks.append(updated)
 
     payload = dict(
         format='ai4ay-finalists-gallery',
-        chip='AY-3-8910 (1.7734 MHz ZX Spectrum clock, 50 Hz YM6 frame rate, Ayumi renderer)',
+        chip='AY-3-8910 (1.7734 MHz ZX Spectrum clock, 50 Hz YM6 frame rate, Ayumi ACB stereo renderer)',
         selection='Curated 4-5 star 3-channel AY-3-8910 compositions',
         count=len(gallery_tracks),
         tracks=[{k: v for k, v in t.items() if k != 'notes'} for t in gallery_tracks],
@@ -1392,13 +1627,15 @@ def main():
         '# AI4AY Static Showcase & Finalists Gallery\n\n'
         'Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**\n\n'
         f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions** (`15 × 5★` and `5 × 4★`, zero duplicate seeds).\n\n'
-        '- Covers **6 distinct AY-3-8910 instrument & octave ensembles** (celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8\'+4\'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass, and singing flute & lute) across **9 classic ZX Spectrum macrostructures**, 16 keys, and `94–150 BPM`.\n'
-        '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, clickable macrostructure sections, and seamless loop).\n'
-        '- `media/*.mp3` — cycle-accurate AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
+        '- Covers **6 distinct AY-3-8910 instrument & octave ensembles** (celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8\'+4\'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass, and singing flute & lute) plus multi-ensemble chapter orchestration across **9 classic ZX Spectrum macrostructures**, 16 keys, and `94–150 BPM`.\n'
+        '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, stereo stage switch, clickable macrostructure sections, and loop).\n'
+        '- `media/*.mp3` — cycle-accurate ACB stereo AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
         '- `media/*.ym` — 50 Hz `YM6` hardware register streams for ZX Spectrum / Atari ST / YM players.\n'
+        '- `media/*.vt2` — Vortex Tracker II modules (PT3.7 compatible) with hardware `R13` shapes and loop points.\n'
+        '- `media/*.ayz` + `media/ai4ay_z80_player.asm` — bit-exact lossless compact Z80 `AYZ1` register streams (`~75%` smaller than `YM6`) and `sjasmplus` / `pasmo` `IM 1` / `IM 2` Z80 player with beat/bar/chapter sync flags.\n'
         '- `media/*.mid` — 3-channel arranged MIDI scores.\n'
         '- Metadata & SHA-256 checksums: [tracks.json](tracks.json).\n\n'
-        'Rebuild from the working library:\n\n'
+        'Rebuild from the working library (or refresh directly from `gallery/media/*.ym` with `--from-gallery --reencode`):\n\n'
         '```powershell\n'
         'python tools/build_gallery.py\n'
         '```\n'
