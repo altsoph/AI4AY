@@ -418,6 +418,22 @@ def main():
             except Exception:
                 pass
 
+    for prev_gen in sorted(RUNTIME.glob('revision-*/generated/*.json')):
+        if prev_gen.parent == dest:
+            continue
+        try:
+            pg = json.loads(prev_gen.read_text(encoding='utf8'))
+            p_root = int(pg.get('style', {}).get('root', 60))
+            p_ch0 = [
+                dict(channel=0, start=n['t'] / 480.0, duration=n['duration'] / 480.0, pitch=int(n['pitch']))
+                for n in pg.get('notes', [])
+                if n.get('channel') == 0 and 'echo' not in n.get('inst', '') and n.get('t', 0) < 4 * 480 * 4
+            ]
+            if len(p_ch0) >= 8:
+                reference_fps.append((pg.get('id', prev_gen.stem), hook_similarity_fingerprint(p_ch0[:24], p_root)))
+        except Exception:
+            pass
+
     selected = [(i, p) for i, p in enumerate(cfg['prompts']) if not args.case or p['theme'] == args.case]
     report(0, len(selected))
 
@@ -466,7 +482,7 @@ def main():
 
         candidates_a = []
         candidates_b = []
-        pool_target = min(max(10, args.max_attempts - 2), args.max_attempts)
+        pool_target = min(33, max(10, args.max_attempts - 2))
         started_all = time.time()
         total_events = 0
         chunk_size = max(1, int(args.batch_size))
@@ -557,7 +573,7 @@ def main():
                 print(ident, 'attempt', attempt + 1, 'valid=', ev_a['valid'], 'score=', ev_a.get('score'), ev_a.get('reason', ''), flush=True)
                 if ev_a['valid']:
                     candidates_a.append((ev_a['score'], seed, core_a, ev_a, trial_path))
-                    if len(candidates_a) >= 6 and attempt + 1 >= pool_target:
+                    if len(candidates_a) >= 8 and attempt + 1 >= pool_target:
                         stop_early = True
                         break
             if stop_early:

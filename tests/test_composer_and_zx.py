@@ -387,6 +387,15 @@ class ComposerAndHardwareTests(unittest.TestCase):
         fp_bm = hook_similarity_fingerprint(transposed_clone, 71)
         self.assertGreaterEqual(hook_fingerprint_similarity(fp_eb, fp_bm), 0.85)
 
+        # Aimless 9-step scalar run up and down across 4 bars without triadic intervals must be rejected as excessive_scale_noodling
+        scale_noodle = [
+            dict(channel=0, pitch=p, start=i * 1.0, duration=1.0, velocity=84)
+            for i, p in enumerate([64, 66, 68, 69, 71, 73, 75, 76, 75, 73, 71, 69, 68, 66, 64, 71])
+        ]
+        ev_noodle = evaluate_short_hook(scale_noodle, base_style(key='E Major', root=64, scale=[0, 2, 4, 5, 7, 9, 11]))
+        self.assertFalse(ev_noodle['valid'])
+        self.assertEqual(ev_noodle['reason'], 'excessive_scale_noodling')
+
     def test_i18n_coverage_and_gallery_stereo_zx_artifacts(self):
         catalog = json.loads((ROOT / 'app/i18n.json').read_text(encoding='utf8'))
         for fn in ('ai4ay.html', 'workbench-controls.html', 'track-export.html', 'method.html'):

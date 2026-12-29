@@ -260,14 +260,80 @@ def evaluate_short_hook(core_4bars, style):
     if alt5_runs >= 1 or alt4_narrow >= 2:
         return dict(valid=False, score=-34.0, reason='alternating_trill_stutter')
 
+    # Reject mechanical narrow scalar stutters inside the same 2-bar half (e.g. [G-A-B, G-A-B] or repeated 5-note scalar arches),
+    # while preserving open triad arpeggios (span >= 5) and classic bars 0-1 vs bars 2-3 motivic rhymes.
+    for h_idx in (0, 1):
+        hp = [n['pitch'] for n in lead if h_idx * 2 * bar - 1e-4 <= n['start'] < (h_idx + 1) * 2 * bar - 1e-4]
+        for k in (3, 4):
+            for i in range(len(hp) - 2 * k + 1):
+                cell = hp[i:i + k]
+                if cell == hp[i + k:i + 2 * k] and (max(cell) - min(cell)) <= 4:
+                    return dict(valid=False, score=-34.2, reason='repeated_cell_stutter')
+        if len(hp) >= 10:
+            arch5 = collections.Counter(
+                tuple(hp[i:i + 5])
+                for i in range(len(hp) - 4)
+                if max(hp[i:i + 5]) - min(hp[i:i + 5]) <= 5
+            )
+            if arch5 and max(arch5.values()) >= 2:
+                return dict(valid=False, score=-34.1, reason='repeated_scalar_arch')
+
     jumps = [abs(b - a) for a, b in zip(pitches, pitches[1:])]
-    step_share = sum(1 <= j <= 4 for j in jumps) / max(1, len(jumps))
-    large_share = sum(j > 7 for j in jumps) / max(1, len(jumps))
+    n_jumps = max(1, len(jumps))
+    pure_2nd_share = sum(1 <= j <= 2 for j in jumps) / n_jumps
+    triadic_leap_share = sum(3 <= j <= 7 for j in jumps) / n_jumps
+    step_share = sum(1 <= j <= 4 for j in jumps) / n_jumps
+    large_share = sum(j > 7 for j in jumps) / n_jumps
     max_large_share = 0.28 if leap_mode else 0.20
     if large_share > max_large_share or any(j > 12 for j in jumps):
         return dict(valid=False, score=-35.0, reason='excessive_leaps')
 
+    # Reject aimless scalar exercises (8+ consecutive 1-2 st steps without a 3rd/4th/5th, or lack of triadic intervals)
+    cur_2nd_run = 0
+    max_2nd_run = 0
+    for j in jumps:
+        if 1 <= j <= 2:
+            cur_2nd_run += 1
+            max_2nd_run = max(max_2nd_run, cur_2nd_run)
+        else:
+            cur_2nd_run = 0
+    if max_2nd_run >= 8 or pure_2nd_share > 0.80 or triadic_leap_share < 0.12:
+        return dict(valid=False, score=-34.5, reason='excessive_scale_noodling')
+
     total_n = len(lead)
+    root_pc = int(style['root']) % 12
+    minor = is_minor_style(style)
+    pcs = [(p - root_pc) % 12 for p in pitches]
+    pc_counts = collections.Counter(pcs)
+    pc_entropy = -sum((c / total_n) * math.log2(c / total_n) for c in pc_counts.values())
+    top2_pc_share = sum(v for _, v in pc_counts.most_common(2)) / total_n
+    if pc_entropy < 1.96 or top2_pc_share > 0.68:
+        return dict(valid=False, score=-33.5, reason='low_pitch_entropy')
+
+    # Reject ceiling-note hammering (a strong melody has a focused apex, not 28%+ notes hitting max_p)
+    max_p = max(pitches)
+    apex_hits = sum(1 for p in pitches if p == max_p)
+    if total_n >= 10 and (apex_hits / total_n) > 0.27:
+        return dict(valid=False, score=-33.0, reason='ceiling_hammering')
+
+    # Require tonic-triad harmonic grounding so hooks outline a clear key rather than non-harmonic wandering
+    triad_pcs = {0, 3, 7} if minor else {0, 4, 7}
+    triad_share = sum(1 for pc in pcs if pc in triad_pcs) / total_n
+    strong_notes = [
+        n for n in lead
+        if abs(n['start'] % bar) < 0.15 or abs((n['start'] % bar) - bar * 0.5) < 0.15
+    ]
+    strong_triad_share = (
+        sum(1 for n in strong_notes if ((n['pitch'] - root_pc) % 12) in triad_pcs) / max(1, len(strong_notes))
+    )
+    if triad_share < 0.42 or (len(strong_notes) >= 4 and strong_triad_share < 0.35):
+        return dict(valid=False, score=-32.5, reason='weak_harmonic_grounding')
+
+    short16th_share = sum(n['duration'] <= 0.26 for n in lead) / total_n
+    max_16th = 0.42 if (motor_mode and style['meter'] != [2, 4]) else 0.30
+    if short16th_share > max_16th:
+        return dict(valid=False, score=-32.0, reason='excessive_16th_chatter')
+
     dur_counts = collections.Counter(round(n['duration'] * 4) for n in lead)
     entropy = -sum((c / total_n) * math.log2(c / total_n) for c in dur_counts.values())
     dom_dur = max(dur_counts.values()) / total_n
@@ -275,19 +341,33 @@ def evaluate_short_hook(core_4bars, style):
     if dom_dur > max_dom:
         return dict(valid=False, score=-32.0, reason='flat_monotonous_rhythm')
 
-    # Bonus when bar 0 and bar 1 (or bar 2) share a catchy rhythmic motif cell
+    # Bonus when bar 0 and bar 1 (or bar 2) share a catchy rhythmic motif cell WITH genuine pitch development
     b_rhy = [[round(n['duration'] * 4) for n in lead if b * bar <= n['start'] < (b + 1) * bar] for b in range(4)]
-    cell_bonus = 1.5 if (b_rhy[0] and (b_rhy[0] == b_rhy[2] or b_rhy[0][:2] == b_rhy[1][:2])) else 0.0
-    # Penalize literal 1-bar loop 3x
-    if len(set(tuple(r) for r in b_rhy)) == 1 and len(set(lead[i]['pitch'] for i in range(len(lead)))) <= 4:
+    b_pcs = [[(n['pitch'] - root_pc) % 12 for n in lead if b * bar <= n['start'] < (b + 1) * bar] for b in range(4)]
+    if len(set(tuple(r) for r in b_rhy)) == 1 and len(set(pitches)) <= 4:
+        return dict(valid=False, score=-30.0, reason='trivial_loop')
+    if b_pcs[0] and b_pcs[0] == b_pcs[1] == b_pcs[2]:
         return dict(valid=False, score=-30.0, reason='trivial_loop')
 
+    rhy_rhyme = bool(b_rhy[0] and (b_rhy[0] == b_rhy[2] or b_rhy[0][:2] == b_rhy[1][:2]))
+    pitch_develops = (b_pcs[0] != b_pcs[2]) or (b_pcs[1] != b_pcs[3])
+    cell_bonus = 1.2 if (rhy_rhyme and pitch_develops) else 0.0
+    contour_bonus = 1.6 if (0.40 <= pure_2nd_share <= 0.72 and 0.18 <= triadic_leap_share <= 0.48) else 0.0
+    apex_bonus = 1.1 if (1 <= apex_hits <= 2) else (-0.8 if apex_hits >= 4 else 0.2)
+    grounding_bonus = 1.0 if strong_triad_share >= 0.55 else 0.0
+    cadence_breath = 0.8 if (lead[-1]['duration'] >= 0.74 and pcs[-1] in triad_pcs) else 0.0
+
     score = (
-        11.0
-        + min(2.2, entropy * 1.3)
-        + (1.6 if 7 <= span <= 13 else 0.5)
-        + (1.5 if 0.60 <= step_share <= 0.88 else -0.4)
+        9.2
+        + min(1.8, entropy * 1.1)
+        + min(2.0, max(0.0, pc_entropy - 1.8) * 2.1)
+        + (1.4 if 7 <= span <= 13 else 0.4)
+        + contour_bonus
+        + apex_bonus
+        + grounding_bonus
+        + cadence_breath
         + cell_bonus
+        - 0.45 * max(0, max_2nd_run - 4)
         - large_share * 5.0
         - max_gap * 0.7
     )
@@ -296,9 +376,12 @@ def evaluate_short_hook(core_4bars, style):
         score=round(score, 3),
         span=span,
         entropy=round(entropy, 3),
-        short16thShare=round(sum(n['duration'] <= 0.26 for n in lead) / total_n, 3),
+        pitchEntropy=round(pc_entropy, 3),
+        short16thShare=round(short16th_share, 3),
         sustainedShare=round(sum(n['duration'] >= 0.74 for n in lead) / total_n, 3),
         stepShare=round(step_share, 3),
+        triadicLeapShare=round(triadic_leap_share, 3),
+        maxScalarRun=max_2nd_run,
         largeLeapShare=round(large_share, 3),
         maxGap=round(max_gap, 2),
     )
@@ -1550,6 +1633,26 @@ def clamp_octave_band(pitch, low, high):
     return p
 
 
+def choose_phrase_octave_shift(notes, base_offset, target_low, target_high):
+    """Choose a single block-wide octave offset so the melody shifts rigidly without breaking intervals mid-phrase."""
+    pitches = [int(n['pitch']) + base_offset for n in notes if 'echo' not in n.get('inst', '')]
+    if not pitches:
+        return base_offset
+    min_p, max_p = min(pitches), max(pitches)
+    mid_p = 0.5 * (min_p + max_p)
+    target_mid = 0.5 * (target_low + target_high)
+    best_adj = 0
+    best_cost = float('inf')
+    for adj in (-24, -12, 0, 12, 24):
+        over_low = max(0, target_low - (min_p + adj))
+        over_high = max(0, (max_p + adj) - target_high)
+        cost = over_low * 1.2 + over_high * 1.4 + 0.12 * abs((mid_p + adj) - target_mid)
+        if cost < best_cost:
+            best_cost = cost
+            best_adj = adj
+    return base_offset + best_adj
+
+
 def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_root, cur_scale, profile_name):
     """
     Reshape 3-channel octave architecture, 50Hz ADSR/chiff/swell/R13 timbres, climax coupling,
@@ -1569,9 +1672,10 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
 
     # 1. HIGH SOPRANO MUSIC-BOX CELESTA & HARP (+1 OCTAVE: Bb4..C#6)
     if profile_name == 'music_box_celesta':
+        lead_shift = choose_phrase_octave_shift(lead_notes, 12, 72, 84)
         main_lead = []
         for n in lead_notes:
-            n['pitch'] = clamp_octave_band(n['pitch'] + 12, 70, 85)
+            n['pitch'] = clamp_octave_band(n['pitch'] + lead_shift, 67, 86)
             n.pop('slideFrom', None)
             n.pop('slideFrames', None)
             if n.get('inst') == 'lead_echo':
@@ -1638,9 +1742,10 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
             light = [dict(start=b * bar, kind='soft_tabor', channel=2) for b in range(n_bars)]
             return sorted(lead_notes + ch1_notes + ch2_notes, key=lambda x: (x['start'], x['channel'])), light
 
+        bari_shift = choose_phrase_octave_shift(lead_notes, -12, 50, 64)
         main_bari = []
         for n in lead_notes:
-            n['pitch'] = clamp_octave_band(n['pitch'] - 12, 50, 66)
+            n['pitch'] = clamp_octave_band(n['pitch'] + bari_shift, 46, 68)
             n.pop('ornament', None)
             if n.get('inst') == 'lead_echo':
                 n['velocity'] = 38
@@ -1706,9 +1811,10 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
 
     # 3. BAROQUE HARPSICHORD & LUTE CONSORT (Chiff Attack, Mordents, 8'+4' Coupler, Zero Drums)
     if profile_name == 'harpsichord_consort':
+        harpsi_shift = choose_phrase_octave_shift(lead_notes, 0, 60, 77)
         main_lead = []
         for i, n in enumerate(lead_notes):
-            n['pitch'] = clamp_octave_band(n['pitch'], 58, 79)
+            n['pitch'] = clamp_octave_band(n['pitch'] + harpsi_shift, 56, 81)
             n.pop('slideFrom', None)
             n.pop('slideFrames', None)
             if n.get('inst') == 'lead_echo':
@@ -1752,9 +1858,10 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
 
     # 4. BOWED STRINGS / CONCERTINA SWELL & LUSH ECHO (Slow Fade-In, Tremolo, Legato Glides)
     if profile_name == 'bowed_swell_echo':
+        swell_shift = choose_phrase_octave_shift(lead_notes, 0, 62, 79)
         prev_main_p = None
         for n in lead_notes:
-            n['pitch'] = clamp_octave_band(n['pitch'], 62, 82)
+            n['pitch'] = clamp_octave_band(n['pitch'] + swell_shift, 58, 83)
             n.pop('ornament', None)
             n.pop('slideFrom', None)
             n.pop('slideFrames', None)
@@ -2053,7 +2160,7 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
     pitch_range = (work_style.get('pitchRange', [60, 79])[0], min(work_style.get('pitchRange', [60, 79])[1], 80))
 
     feature_mode = work_style.get('featureMode', 'synergy')
-    rich_harm = (feature_mode == 'harmony') or bool(work_style.get('richHarmony'))
+    rich_harm = (feature_mode == 'harmony')
     profile_name = choose_instrument_profile(work_style, index=index)
     work_style['instrumentProfile'] = profile_name
     profile_cfg = INSTRUMENT_PROFILES[profile_name]
