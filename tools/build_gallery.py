@@ -27,6 +27,7 @@ EXCLUDED_CAVEATS = {
     'r101-heritage-yolkfolk-ballad-1',
     'r101-sky-clockwork-minuet-1',
     'r105-heritage-harmony-tapestry-lute-air-1',
+    'r108-sky-celesta-crystal-carousel-1',
 }
 
 # Keep 8 of the highest-rated, most structurally/tonally/metrically diverse classics from Rounds 101-107 (zero duplicate seeds!)
@@ -818,7 +819,7 @@ footer {
       </div>
       <div>
         <span class="metric-val">7 AY ensemble modes</span>
-        <span class="metric-lbl" data-en="6 ensembles + chapter rotation · 24 keys" data-ru="6 ансамблей + смена по главам · 24 тональности">6 ensembles + chapter rotation · 24 keys</span>
+        <span class="metric-lbl" data-en="6 ensembles + chapter rotation · __KEY_COUNT__ keys" data-ru="6 ансамблей + смена по главам · __KEY_COUNT__ тональностей">6 ensembles + chapter rotation · __KEY_COUNT__ keys</span>
       </div>
       <div>
         <span class="metric-val">1.7734 MHz · 50 Hz</span>
@@ -1536,8 +1537,12 @@ def main():
     existing = load_existing_gallery_tracks(dest)
     gallery_tracks = []
     if picked:
+        manifest_ids = {t['id'] for t in (library.manifest().get('tracks', []) if not args.from_gallery and (args.data / 'public/manifest.json').exists() else [])}
         picked_ids = {tid for _, _, _, tid, _, _ in picked}
-        retained_existing = [] if args.replace_existing else [e for e in existing if e['id'] not in picked_ids]
+        retained_existing = [] if args.replace_existing else [
+            e for e in existing
+            if e['id'] not in picked_ids and e['id'] not in manifest_ids and e['id'] not in EXCLUDED_CAVEATS
+        ]
         expected_ids = picked_ids | {e['id'] for e in retained_existing}
         for old_f in media_dir.iterdir():
             if old_f.stem not in expected_ids and old_f.name != 'ai4ay_z80_player.asm':
@@ -1781,15 +1786,20 @@ def main():
     (dest / 'tracks.json').write_text(tracks_json_str, encoding='utf8')
     (dest / '.nojekyll').write_text('', encoding='utf8')
 
-    embedded_json = json.dumps(dict(count=len(gallery_tracks), tracks=gallery_tracks), ensure_ascii=False, separators=(',', ':'))
-    embedded_json = embedded_json.replace('</', '<\\/')
-    html_out = HTML_TEMPLATE.replace('__GALLERY_JSON__', embedded_json).replace('__FINALIST_COUNT__', str(len(gallery_tracks)))
-    (dest / 'index.html').write_text(html_out, encoding='utf8')
-
     n_five = sum(1 for t in gallery_tracks if int(t.get('rating', 0)) >= 5)
     n_four = len(gallery_tracks) - n_five
     n_keys = len({t.get('key') for t in gallery_tracks})
     n_forms = len({t.get('macrostructure') for t in gallery_tracks})
+
+    embedded_json = json.dumps(dict(count=len(gallery_tracks), tracks=gallery_tracks), ensure_ascii=False, separators=(',', ':'))
+    embedded_json = embedded_json.replace('</', '<\\/')
+    html_out = (
+        HTML_TEMPLATE
+        .replace('__GALLERY_JSON__', embedded_json)
+        .replace('__FINALIST_COUNT__', str(len(gallery_tracks)))
+        .replace('__KEY_COUNT__', str(n_keys))
+    )
+    (dest / 'index.html').write_text(html_out, encoding='utf8')
     readme_md = (
         '# AI4AY Static Showcase & Finalists Gallery\n\n'
         'Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**\n\n'

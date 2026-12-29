@@ -226,6 +226,15 @@ def evaluate_short_hook(core_4bars, style):
     if not (5 <= span <= 16):
         return dict(valid=False, score=-40.0, reason='bad_pitch_span')
 
+    if len({p % 12 for p in pitches}) < 5:
+        return dict(valid=False, score=-33.0, reason='narrow_pitch_vocabulary')
+
+    lead_2b = [n for n in lead if n['start'] < 2 * bar - 1e-4]
+    if len(lead_2b) >= 6:
+        p2 = [n['pitch'] for n in lead_2b]
+        if len({p % 12 for p in p2}) <= 3 and (max(p2) - min(p2)) <= 4:
+            return dict(valid=False, score=-33.0, reason='narrow_opening_ostinato')
+
     # Reject monotonous single-pitch hammering
     same_runs = sum(1 for a, b, c in zip(pitches, pitches[1:], pitches[2:]) if a == b == c)
     if same_runs > 1:
@@ -306,6 +315,62 @@ def evaluate_melody_phrase(notes, style, bars=8):
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     core = [n for n in notes if n.get('start', 0) < 4 * bar]
     return evaluate_short_hook(core, style)
+
+
+def _cosine_counter(c1, c2):
+    if not c1 or not c2:
+        return 0.0
+    dot = sum(c1[k] * c2[k] for k in set(c1) & set(c2))
+    n1 = sum(v * v for v in c1.values()) ** 0.5
+    n2 = sum(v * v for v in c2.values()) ** 0.5
+    return dot / (n1 * n2) if n1 and n2 else 0.0
+
+
+def hook_similarity_fingerprint(notes, root):
+    """Transposition-invariant pitch-class, interval, and duration n-gram fingerprint for anti-parroting and clone checks."""
+    ns = sorted([n for n in notes if n.get('channel', 0) == 0], key=lambda x: x['start'])[:32]
+    pcs = [(int(n['pitch']) - int(root)) % 12 for n in ns]
+    ivs = [int(b['pitch']) - int(a['pitch']) for a, b in zip(ns, ns[1:])]
+    durs = [max(1, round(float(n['duration']) * 4)) for n in ns]
+    return dict(
+        pc3=collections.Counter(tuple(pcs[i:i + 3]) for i in range(max(0, len(pcs) - 2))),
+        pc4=collections.Counter(tuple(pcs[i:i + 4]) for i in range(max(0, len(pcs) - 3))),
+        iv3=collections.Counter(tuple(ivs[i:i + 3]) for i in range(max(0, len(ivs) - 2))),
+        rhy3=collections.Counter(tuple(durs[i:i + 3]) for i in range(max(0, len(durs) - 2))),
+        exact=[(round(float(n['start']) * 4), max(1, round(float(n['duration']) * 4)), (int(n['pitch']) - int(root)) % 12) for n in ns],
+    )
+
+
+def hook_fingerprint_similarity(fp_a, fp_b):
+    s_pc3 = _cosine_counter(fp_a['pc3'], fp_b['pc3'])
+    s_pc4 = _cosine_counter(fp_a['pc4'], fp_b['pc4'])
+    s_iv3 = _cosine_counter(fp_a['iv3'], fp_b['iv3'])
+    s_rhy = _cosine_counter(fp_a['rhy3'], fp_b['rhy3'])
+    return round(0.35 * s_pc3 + 0.25 * s_iv3 + 0.25 * s_rhy + 0.15 * s_pc4, 4)
+
+
+def is_primer_parrot(core_notes, primer_notes, style):
+    """Return True if SkyTNT's opening 2 bars copied the deterministic 2-bar primer seed closely."""
+    if not core_notes or not primer_notes:
+        return False
+    bar = style['meter'][0] * 4.0 / style['meter'][1]
+    root = int(style['root'])
+    p_2b = [n for n in primer_notes if n['start'] < 2 * bar - 1e-4]
+    c_2b = [n for n in core_notes if n['start'] < 2 * bar - 1e-4]
+    if len(p_2b) < 4 or len(c_2b) < 4:
+        return False
+    fp_p = hook_similarity_fingerprint(p_2b, root)
+    fp_c = hook_similarity_fingerprint(c_2b, root)
+    exact_share = len(set(fp_p['exact']) & set(fp_c['exact'])) / max(1, len(fp_p['exact']))
+    pc3_sim = _cosine_counter(fp_p['pc3'], fp_c['pc3'])
+    rhy_sim = _cosine_counter(fp_p['rhy3'], fp_c['rhy3'])
+    if exact_share >= 0.40:
+        return True
+    if pc3_sim >= 0.60 and rhy_sim >= 0.85:
+        return True
+    if rhy_sim >= 0.95 and exact_share >= 0.32:
+        return True
+    return False
 
 
 def phrases_are_distinct(mel_a, mel_b, bar_beats):

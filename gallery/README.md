@@ -2,9 +2,9 @@
 
 Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**
 
-English-first (`EN / RU`) project overview and interactive listening room featuring **40 curated 3-channel AY-3-8910 compositions** (`29 × 5★` and `11 × 4★`, zero duplicate seeds).
+English-first (`EN / RU`) project overview and interactive listening room featuring **22 curated 3-channel AY-3-8910 compositions** (`14 × 5★` and `8 × 4★`, zero duplicate seeds).
 
-- Covers **7 AY-3-8910 ensemble modes** (`6` dedicated instrument & octave ensembles — celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8'+4'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass with octave slap & free-window `R13` lead accents, and singing flute & lute — plus **multi-ensemble chapter rotation**) across **10 classic ZX Spectrum macrostructures**, **24 keys**, 4 meters (`4/4`, `3/4`, `6/8`, `2/4`), and `94–150 BPM`.
+- Covers **7 AY-3-8910 ensemble modes** (`6` dedicated instrument & octave ensembles — celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8'+4'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass with octave slap & free-window `R13` lead accents, and singing flute & lute — plus **multi-ensemble chapter rotation**) across **10 classic ZX Spectrum macrostructures**, **16 keys**, 4 meters (`4/4`, `3/4`, `6/8`, `2/4`), and `94–150 BPM`.
 - Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, stereo stage switch, clickable macrostructure sections, and loop).
 - `media/*.mp3` — cycle-accurate ACB stereo AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).
 - `media/*.ym` — 50 Hz `YM6` hardware register streams for ZX Spectrum / Atari ST / YM players.

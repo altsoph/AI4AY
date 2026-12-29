@@ -16,7 +16,10 @@ from composer_arrange import (
     clean_short_phrase,
     compose_full_piece,
     evaluate_short_hook,
+    hook_fingerprint_similarity,
+    hook_similarity_fingerprint,
     is_minor_style,
+    is_primer_parrot,
     phrases_are_distinct,
     snap_to_scale,
 )
@@ -57,7 +60,9 @@ def choose_seed_archetype(style, index=0):
     if meter == [6, 8]:
         return raw if raw in ('compound_jig_6_8', 'pastoral_siciliana_6_8') else ('pastoral_siciliana_6_8' if index % 2 == 1 else 'compound_jig_6_8')
     if meter == [3, 4]:
-        return 'courtly_waltz_3_4'
+        return raw if raw in ('courtly_waltz_3_4', 'lyrical_cantilena', 'descending_sequence') else ('courtly_waltz_3_4', 'lyrical_cantilena', 'descending_sequence')[index % 3]
+    if meter == [2, 4]:
+        return raw if raw in ('baroque_motor_16th', 'descending_sequence', 'syncopated_riff') else ('baroque_motor_16th' if index % 2 == 0 else 'descending_sequence')
     if raw in SEED_ARCHETYPES_4_4:
         return raw
     rnd_num = int(str(style.get('round') or 0)) if str(style.get('round') or '').isdigit() else 0
@@ -390,6 +395,29 @@ def main():
     missing = []
     audit = []
     used_hook_sigs = []
+    reference_fps = []
+    key_roots = {
+        'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3, 'E': 4, 'F': 5,
+        'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8, 'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11,
+    }
+    gal_html = RUNTIME.parent / 'gallery/index.html'
+    if gal_html.exists():
+        import re as _re
+        m_gal = _re.search(r'<script id="gallery-data" type="application/json">(.*?)</script>', gal_html.read_text(encoding='utf8'), flags=_re.S)
+        if m_gal:
+            try:
+                for gt in json.loads(m_gal.group(1).replace('<\\/', '</')).get('tracks', []):
+                    g_bpm = float(gt.get('bpm') or 120.0)
+                    g_root = 60 + key_roots.get(str(gt.get('key', 'C Major')).split()[0], 0)
+                    g_ch0 = [
+                        dict(channel=0, start=n[0] * g_bpm / 60.0, duration=n[1] * g_bpm / 60.0, pitch=int(n[2]))
+                        for n in gt.get('notes', []) if len(n) >= 4 and n[3] == 0
+                    ]
+                    if len(g_ch0) >= 8:
+                        reference_fps.append((gt.get('id', 'gallery'), hook_similarity_fingerprint(g_ch0[:24], g_root)))
+            except Exception:
+                pass
+
     selected = [(i, p) for i, p in enumerate(cfg['prompts']) if not args.case or p['theme'] == args.case]
     report(0, len(selected))
 
@@ -401,12 +429,13 @@ def main():
             try:
                 kept_obj = json.loads((dest / (ident + '.json')).read_text(encoding='utf8'))
                 kept_lead = [
-                    dict(start=n['t'] / 480.0, duration=n['duration'] / 480.0, pitch=n['pitch'])
+                    dict(channel=0, start=n['t'] / 480.0, duration=n['duration'] / 480.0, pitch=n['pitch'])
                     for n in kept_obj.get('notes', [])
-                    if n.get('channel') == 0 and n.get('t', 0) < 4 * 480 * 4
+                    if n.get('channel') == 0 and 'echo' not in n.get('inst', '') and n.get('t', 0) < 4 * 480 * 4
                 ]
                 if kept_lead:
                     used_hook_sigs.append(hook_opening_signature(kept_lead, p))
+                    reference_fps.append((ident, hook_similarity_fingerprint(kept_lead[:24], p['root'])))
             except Exception:
                 pass
             report(completed + 1, len(selected))
@@ -427,6 +456,11 @@ def main():
         bar = style['meter'][0] * 4.0 / style['meter'][1]
         primer_file = p.get('primerFile') or cfg.get('primerFile')
         score, prompt_beats = imported_primer(out / primer_file, style) if primer_file else make_primer(style, index=index)
+        primer_ppq = float(score[0])
+        primer_check_notes = [
+            dict(channel=0, start=ev[1] / primer_ppq, duration=ev[2] / primer_ppq, pitch=int(ev[4]))
+            for trk in score[1:] for ev in trk if ev[0] == 'note'
+        ]
         tokens = model.tokenizer.tokenize(score)[:-1]
         generate_fn = sampler(model, style)
 
@@ -509,6 +543,16 @@ def main():
                             candidates_b.append((ev_b['score'], seed, cb))
 
                 ev_a = evaluate_short_hook(core_a, style)
+                if ev_a['valid'] and not is_heritage and is_primer_parrot(core_a, primer_check_notes, style):
+                    ev_a = dict(valid=False, score=-36.0, reason='primer_parrot')
+                if ev_a['valid'] and reference_fps:
+                    cand_fp = hook_similarity_fingerprint(core_a, style['root'])
+                    max_sim = max(
+                        (hook_fingerprint_similarity(cand_fp, ref_fp) for ref_id, ref_fp in reference_fps if ref_id != ident),
+                        default=0.0,
+                    )
+                    if max_sim >= 0.50:
+                        ev_a = dict(valid=False, score=-35.5, reason=f'too_similar_to_existing({max_sim:.2f})')
                 audit.append(dict(id=f'{ident}-{seed}', phraseEval=ev_a))
                 print(ident, 'attempt', attempt + 1, 'valid=', ev_a['valid'], 'score=', ev_a.get('score'), ev_a.get('reason', ''), flush=True)
                 if ev_a['valid']:
@@ -528,17 +572,26 @@ def main():
             def diversity_adjusted_score(entry):
                 sc, sd, ca, eva, _ = entry
                 sig = hook_opening_signature(ca, style)
+                cand_fp = hook_similarity_fingerprint(ca, style['root'])
                 pen = 0.0
                 for prev_sig in used_hook_sigs:
                     if sig[1] == prev_sig[1]:
                         pen += 2.2  # Same opening rhythm cell
                     if sig[0] == prev_sig[0] and sig[2][:2] == prev_sig[2][:2]:
                         pen += 2.8  # Same start degree + opening interval gesture
+                if reference_fps:
+                    max_sim = max(
+                        (hook_fingerprint_similarity(cand_fp, ref_fp) for ref_id, ref_fp in reference_fps if ref_id != ident),
+                        default=0.0,
+                    )
+                    if max_sim > 0.36:
+                        pen += (max_sim - 0.36) * 20.0
                 return sc - pen
 
             candidates_a.sort(key=diversity_adjusted_score, reverse=True)
             best_score, chosen_seed, core_a, best_eval, chosen_trial_path = candidates_a[0]
             used_hook_sigs.append(hook_opening_signature(core_a, style))
+            reference_fps.append((ident, hook_similarity_fingerprint(core_a, style['root'])))
         else:
             chosen_seed = cfg['seedBase'] + index * 100
             core_a = clean_short_phrase([dict(n, channel=0) for n in (style.get('primerNotes') or [])], style, bars=4)
