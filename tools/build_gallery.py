@@ -164,6 +164,26 @@ ENGLISH_TITLES = {
     'swell-northern-estuary': 'Northern Tidal Estuary',
     'swell-twilight-viaduct': 'Twilight Stone Viaduct',
     'swell-saffron-mirage': 'Saffron Dune Caravan',
+    'saw-hyperion-rail': 'Hyperion Rail Express',
+    'saw-vector-hangar': 'Vector Assembly Hangar',
+    'saw-plasma-turbine': 'Beacon Plasma Turbine',
+    'saw-storm-interceptor': 'Stormfront Interceptor',
+    'celesta-glass-planetarium': 'Glass Celestial Globe',
+    'celesta-starlight-pavilion': 'Starlight Garden Pavilion',
+    'celesta-clockwork-aviary': 'Clockwork Songbird Aviary',
+    'celesta-moonstone-carousel': 'Moonstone Watchmaker Box',
+    'cello-basalt-harbour': 'Basalt Harbour at Dusk',
+    'cello-oak-library': 'Evening in the Oak Library',
+    'cello-copper-foundry': 'Old Copper Lockgate',
+    'cello-heather-ridge': 'Heather Ridge Crossing',
+    'harpsi-amber-gallery': 'Amber Gallery Invention',
+    'harpsi-velvet-staircase': 'Grand Hall Passacaglia',
+    'harpsi-royal-orangery': 'Royal Orangery Minuet',
+    'silver-fountain-gigue': 'Silver Fountain Gigue',
+    'swell-emerald-fjord': 'Emerald Northern Fjord',
+    'swell-lantern-canal': 'Evening Canal Lanterns',
+    'swell-autumn-causeway': 'Autumn Bay Causeway',
+    'swell-crimson-horizon': 'Crimson Heather Horizon',
 }
 
 
@@ -316,6 +336,9 @@ def select_finalists(manifest, feedback, max_round=108, data_dir=None):
         rev = fb_tracks.get(tid, {})
         rating = int(rev.get('rating') or 0)
         decision = rev.get('decision', '')
+        comment = str(rev.get('comment') or '')
+        if re.search(r'(?:^|\s)4\s*[-−–]|4\s+с\s+минусом', comment, flags=re.I):
+            continue
         if rating >= 4 and decision in ('keep', ''):
             picked.append((rating, decision == 'keep', rnd_num, tid, t, rev))
     picked.sort(key=lambda x: (-x[0], -int(x[1]), -x[2], x[3]))

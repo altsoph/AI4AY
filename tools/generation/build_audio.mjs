@@ -20,7 +20,7 @@ const INSTRUMENTS={
  lead_harpsichord:{env:[15,13,11,10,9,8,7,6,5],sustain:4,release:1,chiffNoise:6,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  lead_bowed_swell:{env:[4,7,10,12,13,14,14,13],sustain:12,release:3,tremolo:[0,-1,-2,-1],vibDelay:4,vibDepth:.23,vibSpeed:.67,detune:0},
  lead_razor_synth:{env:[15,15,14,14,13,13],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
- lead_sync_saw:{useHwEnv:true,envShape:14,hwFrames:6,hwPriority:2,tailEnv:[14,14,13,13,12],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
+ lead_sync_saw:{useHwEnv:true,envShape:12,hwFrames:6,hwPriority:2,maxHwCents:18,tailEnv:[14,14,13,13,12],sustain:12,release:1,gateEnd:5,chiffNoise:4,vibDelay:5,vibDepth:.20,vibSpeed:.78,detune:0},
  lead_echo:{env:[9,8,8,7,7,6,6],sustain:6,release:1,vibDelay:7,vibDepth:.10,vibSpeed:.68,detune:0},
  lead_echo_crystal:{env:[10,8,7,6,5,4,3],sustain:2,release:1,vibDelay:99,vibDepth:0,vibSpeed:0,detune:0},
  lead_detuned_double:{env:[10,11,11,10,10,9,9],sustain:9,release:2,vibDelay:5,vibDepth:.14,vibSpeed:.65,detune:.11},
@@ -198,13 +198,15 @@ for(const file of sourceFiles){
        vibActiveFrames++;
       }
      }
-     const useHwNow=inst.useHwEnv&&c===hwOwnerChannel&&!frameHwEnvUsed&&(inst.hwFrames===undefined||age<inst.hwFrames);
+     const rawHwCand=inst.useHwEnv&&c===hwOwnerChannel&&!frameHwEnvUsed&&(inst.hwFrames===undefined||age<inst.hwFrames);
+     const shape=n.envShape||inst.envShape||12;
+     const freq=pitchToFreq(exactPitch);
+     const envDiv=(shape===10||shape===14)?512:256;
+     const envPeriod=Math.max(2,Math.min(65535,Math.round(clock/(envDiv*freq))));
+     const hwCentsErr=1200*Math.abs(Math.log2((clock/(envDiv*envPeriod))/freq));
+     const useHwNow=rawHwCand&&hwCentsErr<=(inst.maxHwCents??22);
      if(useHwNow){
       frameHwEnvUsed=true;envActiveFrames++;
-      const shape=n.envShape||inst.envShape||12;
-      const freq=pitchToFreq(exactPitch);
-      const envDiv=(shape===10||shape===14)?512:256;
-      const envPeriod=Math.max(2,Math.min(65535,Math.round(clock/(envDiv*freq))));
       // Phase-lock tone generator to exact integer multiple of hardware envelope period to eliminate tuning drift
       const toneMult=(shape===10||shape===14)?32:16;
       const tonePeriod=Math.max(1,Math.min(4095,envPeriod*(toneMult/2)));

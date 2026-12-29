@@ -28,11 +28,13 @@ from ai4ay.zx_export import (
     ym_to_vt2,
 )
 from composer_arrange import (
+    choose_opening_staging,
     compose_full_piece,
     composition_quality,
     evaluate_short_hook,
     hook_fingerprint_similarity,
     hook_similarity_fingerprint,
+    hw_env_cents_error,
     is_primer_parrot,
     sanitize_echo_clashes,
     snap_tracker_bpm,
@@ -82,7 +84,7 @@ class ComposerAndHardwareTests(unittest.TestCase):
         hw_saw = [n for n in bass_notes if n.get('inst') == 'bass_hw_saw']
         slap_oct = [n for n in bass_notes if n.get('inst') == 'bass_bouncy' and n['pitch'] >= 45]
         self.assertGreater(len(hw_saw), 40)
-        self.assertTrue(all(31 <= n['pitch'] <= 44 for n in hw_saw))
+        self.assertTrue(all(33 <= n['pitch'] <= 45 for n in hw_saw))
         self.assertGreaterEqual(len(slap_oct), 16, 'Upper-octave slap bass jumps must not collapse into low octave')
 
         lead_sync = [n for n in piece['notes'] if n['channel'] == 0 and n.get('inst') == 'lead_sync_saw']
@@ -395,6 +397,33 @@ class ComposerAndHardwareTests(unittest.TestCase):
         ev_noodle = evaluate_short_hook(scale_noodle, base_style(key='E Major', root=64, scale=[0, 2, 4, 5, 7, 9, 11]))
         self.assertFalse(ev_noodle['valid'])
         self.assertEqual(ev_noodle['reason'], 'excessive_scale_noodling')
+
+        # R13 hardware-envelope tuning check rejects 70-cent detuned C#5 (73) and accepts sweet-spot B4 (71, ~3.2 cents)
+        self.assertGreater(hw_env_cents_error(73, env_div=256), 50.0)
+        self.assertLessEqual(hw_env_cents_error(71, env_div=256), 5.0)
+
+        # Opening staging rotates across full_tutti / bass_lead_duo / pickup_2bar / chamber_half_drop instead of always waiting 4 bars
+        modes = {choose_opening_staging(base_style(bpm=115, round='110', seedHint=7), index=i) for i in range(10)}
+        self.assertIn('full_tutti', modes)
+        self.assertIn('bass_lead_duo', modes)
+        self.assertGreaterEqual(len(modes), 3)
+        tutti_piece = compose_full_piece(sample_core_a(), None, base_style(openingStaging='full_tutti'), index=0)
+        self.assertTrue(any(n['channel'] == 2 and n['start'] < 0.01 for n in tutti_piece['notes']), 'full_tutti must start ChC bass on bar 1 beat 1')
+
+        # Gallery select_finalists must exclude 4-minus ("4-" / "4 с минусом") comments even when rating == 4 and decision == 'keep'
+        from tools.build_gallery import select_finalists
+        fake_manifest = dict(tracks=[
+            dict(id='r110-sky-clean-four-1', round='110'),
+            dict(id='r110-sky-minus-four-1', round='110'),
+            dict(id='r110-sky-ru-minus-1', round='110'),
+        ])
+        fake_fb = dict(tracks={
+            'r110-sky-clean-four-1': dict(rating=4, decision='keep', comment=''),
+            'r110-sky-minus-four-1': dict(rating=4, decision='keep', comment='4- '),
+            'r110-sky-ru-minus-1': dict(rating=4, decision='', comment='4 с минусом, скучно'),
+        })
+        picked_ids = [item[3] for item in select_finalists(fake_manifest, fake_fb, max_round=120, data_dir=None)]
+        self.assertEqual(picked_ids, ['r110-sky-clean-four-1'])
 
     def test_i18n_coverage_and_gallery_stereo_zx_artifacts(self):
         catalog = json.loads((ROOT / 'app/i18n.json').read_text(encoding='utf8'))

@@ -1280,21 +1280,22 @@ def apply_drama_block(arr, drm, melody, chords, style, sec_len, blk, blk_idx, to
     return sorted(notes, key=lambda x: (x['start'], x['channel'])), sorted(drums, key=lambda x: x['start'])
 
 
-def apply_chamber_intro_drop(arr, drm, style, profile_name='classic_reed_flute'):
-    """Clean 3.5-bar chamber opening (no bass, no drums) -> ascending 3-note bass pickup & tom/snare drop at bar 4!"""
+def apply_chamber_intro_drop(arr, drm, style, profile_name='classic_reed_flute', drop_bars=4):
+    """Staggered chamber opening (no bass/drums for drop_bars) -> ascending 3-note bass pickup & tom/snare drop!"""
     bar = style['meter'][0] * 4.0 / style['meter'][1]
     root = style['root']
     minor = is_minor_style(style)
-    drop_t = 3.5 * bar
+    drop_beat = drop_bars * bar
+    drop_t = max(0.0, (drop_bars - 0.5) * bar)
     kept = []
     for n in copy.deepcopy(arr):
-        if n['channel'] == 2 and n['start'] < 4 * bar - 1e-5:
+        if n['channel'] == 2 and n['start'] < drop_beat - 1e-5:
             continue
         if n['channel'] == 1 and n['start'] < drop_t:
             n['velocity'] = min(n.get('velocity', 68), 60)
         kept.append(n)
-    drums = [copy.deepcopy(d) for d in drm if d['start'] >= 4 * bar - 1e-5]
-    if bar >= 2.0:
+    drums = [copy.deepcopy(d) for d in drm if d['start'] >= drop_beat - 1e-5]
+    if bar >= 2.0 and drop_beat >= 2.0:
         home_low = 36 + (root % 12) - (12 if 36 + (root % 12) > 46 else 0)
         b_inst = 'bass_bouncy'
         if profile_name == 'music_box_celesta':
@@ -1317,16 +1318,54 @@ def apply_chamber_intro_drop(arr, drm, style, profile_name='classic_reed_flute')
             pickup_pitches = [home_low - 5, home_low - (4 if minor else 3), home_low - 1]
         else:
             pickup_pitches = [home_low + 7, home_low + (8 if minor else 9), home_low + 11]
-        for (pt, pd), pp, pv in zip([(4 * bar - 1.5, 0.5), (4 * bar - 1.0, 0.5), (4 * bar - 0.5, 0.5)], pickup_pitches, [72, 79, 86]):
+        for (pt, pd), pp, pv in zip([(drop_beat - 1.5, 0.5), (drop_beat - 1.0, 0.5), (drop_beat - 0.5, 0.5)], pickup_pitches, [72, 79, 86]):
             kept.append(dict(channel=2, pitch=pp, start=pt, duration=pd, velocity=pv, inst=b_inst))
         if profile_name in ('classic_reed_flute', 'demoscene_saw_synth'):
             drums.extend([
-                dict(start=4 * bar - 1.0, kind='chip_tom', channel=1),
-                dict(start=4 * bar - 0.5, kind='chip_snare', channel=1),
+                dict(start=drop_beat - 1.0, kind='chip_tom', channel=1),
+                dict(start=drop_beat - 0.5, kind='chip_snare', channel=1),
             ])
         elif profile_name in ('baritone_cello_duet', 'bowed_swell_echo'):
-            drums.append(dict(start=4 * bar - 0.5, kind='soft_brush', channel=1))
+            drums.append(dict(start=drop_beat - 0.5, kind='soft_brush', channel=1))
     return sorted(kept, key=lambda x: (x['start'], x['channel'])), sorted(drums, key=lambda x: x['start'])
+
+
+def hw_env_cents_error(pitch, env_div=256, clock=1773400.0):
+    """Pitch quantization error in cents of the 16-bit AY-3-8910 hardware envelope divider at 1.7734 MHz."""
+    freq = 440.0 * (2.0 ** ((float(pitch) - 69.0) / 12.0))
+    env_period = max(2, min(65535, round(clock / (env_div * freq))))
+    actual = clock / (env_div * env_period)
+    return 1200.0 * abs(math.log2(actual / freq))
+
+
+def choose_opening_staging(style, profile_name='classic_reed_flute', index=0):
+    """Rotate block-0 opening staging so Channel C bass enters on bar 1 for most tracks instead of always dropping at bar 5."""
+    explicit = (style.get('openingStaging') or '').strip()
+    if explicit in ('full_tutti', 'bass_lead_duo', 'pickup_2bar', 'chamber_half_drop'):
+        return explicit
+    bpm = float(style.get('exactBpm') or style.get('bpm') or 120.0)
+    rnd_num = int(str(style.get('round') or 0)) if str(style.get('round') or '').isdigit() else 0
+    seed_hint = int(style.get('seedHint') or 0)
+    slot = (rnd_num + seed_hint + index * 3) % 10
+    if bpm >= 124.0 or profile_name in ('demoscene_saw_synth', 'harpsichord_consort'):
+        return ('full_tutti', 'bass_lead_duo', 'full_tutti', 'pickup_2bar', 'full_tutti',
+                'bass_lead_duo', 'full_tutti', 'pickup_2bar', 'bass_lead_duo', 'full_tutti')[slot]
+    return ('full_tutti', 'chamber_half_drop', 'bass_lead_duo', 'full_tutti', 'pickup_2bar',
+            'full_tutti', 'chamber_half_drop', 'bass_lead_duo', 'pickup_2bar', 'full_tutti')[slot]
+
+
+def apply_opening_staging(arr, drm, style, profile_name='classic_reed_flute', index=0):
+    mode = choose_opening_staging(style, profile_name=profile_name, index=index)
+    if mode == 'full_tutti':
+        return arr, drm
+    if mode == 'bass_lead_duo':
+        bar = style['meter'][0] * 4.0 / style['meter'][1]
+        entry_b = 2.0 * bar
+        kept = [copy.deepcopy(n) for n in arr if not (n['channel'] == 1 and n['start'] < entry_b - 1e-5)]
+        return kept, copy.deepcopy(drm)
+    if mode == 'pickup_2bar':
+        return apply_chamber_intro_drop(arr, drm, style, profile_name=profile_name, drop_bars=2)
+    return apply_chamber_intro_drop(arr, drm, style, profile_name=profile_name, drop_bars=4)
 
 
 def apply_baritone_bells_swap(arr, drm, chords, style, sec_len):
@@ -1915,10 +1954,11 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
                     and n['duration'] >= 0.75
                     and i % 2 == 1
                     and n['pitch'] <= 74
+                    and hw_env_cents_error(n['pitch'], env_div=256) <= 18.0
                     and 'ornament' not in n
                     and 'slideFrom' not in n
                 ):
-                    # Time-multiplex R13 onto sustained climax lead notes during free R13 windows (slap beats & bass tail age >= 7)
+                    # Time-multiplex R13 onto sustained climax lead notes ONLY on sweet-spot pitches (<= 18 cents error)
                     n['inst'] = 'lead_sync_saw'
                 main_lead.append(n)
 
@@ -1945,10 +1985,10 @@ def apply_instrument_profile_block(arr, drm, chords, style, sec_len, blk, cur_ro
                 n['inst'] = 'bass_bouncy'
                 n['velocity'] = 82
             else:
-                # Keep R13 sawtooth fundamentals in low G#1..G#2 (32..44) where 16-bit envelope divider has < 8 cents accuracy!
-                p = clamp_octave_band(n['pitch'], 32, 44)
+                # Keep R13 sawtooth fundamentals in clean Bb1..G#2 (34..44) to avoid <55 Hz sub-bass grinding!
+                p = clamp_octave_band(n['pitch'], 34, 45)
                 if mp and (mp - p) % 12 in (1, 11):
-                    p = clamp_octave_band(p - 2, 31, 44)
+                    p = clamp_octave_band(p - 2, 33, 45)
                 n['pitch'] = p
                 n['inst'] = 'bass_hw_saw'
                 n['velocity'] = 84
@@ -2280,7 +2320,7 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                 if blk.get('layer'):
                     arr_blk, drm_blk = apply_layer_stage(arr_blk, drm_blk, blk['layer'], blk_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
-                    arr_blk, drm_blk = apply_chamber_intro_drop(arr_blk, drm_blk, blk_style, profile_name=blk_profile)
+                    arr_blk, drm_blk = apply_opening_staging(arr_blk, drm_blk, blk_style, profile_name=blk_profile, index=index)
             elif feature_mode == 'harmony':
                 arr_blk, drm_blk = apply_instrument_profile_block(arr_blk, drm_blk, ch_blk, blk_style, sec_len, blk, work_style['root'] + s1, work_style['scale'], blk_profile)
             if blk.get('registerSwap') == 'baritone_bells' and blk_profile != 'baritone_cello_duet':
@@ -2329,7 +2369,7 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                 if blk.get('layer') and blk_bars == 8:
                     arr, drm = apply_layer_stage(arr, drm, blk['layer'], blk_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor and blk_bars == 8:
-                    arr, drm = apply_chamber_intro_drop(arr, drm, blk_style, profile_name=blk_profile)
+                    arr, drm = apply_opening_staging(arr, drm, blk_style, profile_name=blk_profile, index=index)
             elif feature_mode == 'harmony':
                 arr, drm = apply_instrument_profile_block(arr, drm, ch_t, blk_style, sec_len, blk, cur_root, cur_scale, blk_profile)
             if blk.get('registerSwap') == 'baritone_bells' and blk_profile != 'baritone_cello_duet':
