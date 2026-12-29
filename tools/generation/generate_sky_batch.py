@@ -124,15 +124,37 @@ def build_archetype_primer_notes(style, archetype):
                 [(4, 1.0), (2, 0.5), (3, 0.5), (1, 0.5), (2, 0.5)],
             ]
     elif style['meter'] == [3, 4]:
-        cells = [
-            [(4, 1.5), (5, 0.5), (7, 1.0)],
-            [(6, 1.0), (4, 0.5), (2, 0.5), (4, 1.0)],
-        ]
+        if archetype == 'descending_sequence':
+            cells = [
+                [(7, 1.0), (6, 0.5), (5, 0.5), (4, 1.0)],
+                [(5, 1.0), (4, 0.5), (2, 0.5), (1, 1.0)],
+            ]
+        elif archetype == 'lyrical_cantilena':
+            cells = [
+                [(0, 1.5), (2, 0.5), (4, 1.0)],
+                [(3, 2.0), (2, 0.5), (1, 0.5)],
+            ]
+        else:
+            cells = [
+                [(4, 1.5), (5, 0.5), (7, 1.0)],
+                [(6, 1.0), (4, 0.5), (2, 0.5), (4, 1.0)],
+            ]
     elif style['meter'] == [2, 4]:
-        cells = [
-            [(0, 0.5), (2, 0.5), (4, 1.0)],
-            [(5, 0.5), (4, 0.5), (2, 0.5), (1, 0.5)],
-        ]
+        if archetype == 'baroque_motor_16th':
+            cells = [
+                [(0, 0.5), (2, 0.25), (4, 0.25), (7, 0.5), (6, 0.5)],
+                [(5, 0.25), (4, 0.25), (2, 0.5), (1, 0.5), (2, 0.5)],
+            ]
+        elif archetype == 'descending_sequence':
+            cells = [
+                [(7, 0.5), (6, 0.5), (4, 0.5), (2, 0.5)],
+                [(3, 0.5), (2, 0.5), (1, 1.0)],
+            ]
+        else:
+            cells = [
+                [(0, 0.5), (2, 0.5), (4, 1.0)],
+                [(5, 0.5), (4, 0.5), (2, 0.5), (1, 0.5)],
+            ]
     elif archetype == 'fanfare_leap':
         cells = [
             [(0, 1.0), (4, 1.0), (7, 1.5), (6, 0.5)],
@@ -297,11 +319,20 @@ def serialize_note(n, ppq=480):
 
 
 def sample_continuation(model, generate_fn, tokens, prompt_beats, max_events, seed, progress_cb=None, temp=0.92, top_k=24):
-    sequences = list(tokens)
+    return sample_continuation_batch(
+        model, generate_fn, tokens, prompt_beats, max_events, [seed],
+        progress_cb=progress_cb, temp=temp, top_k=top_k,
+    )[0]
+
+
+def sample_continuation_batch(model, generate_fn, tokens, prompt_beats, max_events, seeds, progress_cb=None, temp=0.92, top_k=24):
+    batch_size = len(seeds)
+    sequences = [list(tokens) for _ in range(batch_size)]
+    gen_steps = 0
     with torch.inference_mode():
         for seq in generate_fn(
             np.asarray(tokens, dtype=np.int64),
-            batch_size=1,
+            batch_size=batch_size,
             max_len=len(tokens) + max_events,
             temp=temp,
             top_p=0.94,
@@ -309,24 +340,30 @@ def sample_continuation(model, generate_fn, tokens, prompt_beats, max_events, se
             disable_patch_change=True,
             disable_control_change=True,
             disable_channels=list(range(1, 16)),
-            generator=torch.Generator('cuda').manual_seed(seed),
+            generator=torch.Generator('cuda').manual_seed(int(seeds[0])),
         ):
-            sequences.append(seq[0].tolist())
-            if progress_cb and (len(sequences) - len(tokens)) % 12 == 0:
-                progress_cb(len(sequences) - len(tokens))
-    full = model.tokenizer.detokenize(sequences)
-    ppq = full[0]
-    notes = [
-        dict(start=e[1] / ppq - prompt_beats, duration=e[2] / ppq, channel=e[3], pitch=e[4], velocity=e[5])
-        for t in full[1:] for e in t if e[0] == 'note' and e[1] / ppq >= prompt_beats - 1e-4
-    ]
-    return notes, full, len(sequences) - len(tokens)
+            gen_steps += 1
+            for b in range(batch_size):
+                sequences[b].append(seq[b].tolist())
+            if progress_cb and gen_steps % 12 == 0:
+                progress_cb(gen_steps)
+    results = []
+    for b in range(batch_size):
+        full = model.tokenizer.detokenize(sequences[b])
+        ppq = full[0]
+        notes = [
+            dict(start=e[1] / ppq - prompt_beats, duration=e[2] / ppq, channel=e[3], pitch=e[4], velocity=e[5])
+            for t in full[1:] for e in t if e[0] == 'note' and e[1] / ppq >= prompt_beats - 1e-4
+        ]
+        results.append((notes, full, gen_steps))
+    return results
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--config', type=Path, required=True)
     parser.add_argument('--max-attempts', type=int, default=14)
+    parser.add_argument('--batch-size', type=int, default=11)
     parser.add_argument('--case')
     args = parser.parse_args()
 
@@ -361,6 +398,17 @@ def main():
         prefix = 'heritage' if is_heritage else 'sky'
         ident = f'r{int(r)}-{prefix}-{p["theme"]}-1'
         if (dest / (ident + '.json')).exists():
+            try:
+                kept_obj = json.loads((dest / (ident + '.json')).read_text(encoding='utf8'))
+                kept_lead = [
+                    dict(start=n['t'] / 480.0, duration=n['duration'] / 480.0, pitch=n['pitch'])
+                    for n in kept_obj.get('notes', [])
+                    if n.get('channel') == 0 and n.get('t', 0) < 4 * 480 * 4
+                ]
+                if kept_lead:
+                    used_hook_sigs.append(hook_opening_signature(kept_lead, p))
+            except Exception:
+                pass
             report(completed + 1, len(selected))
             print('Keeping', ident, flush=True)
             continue
@@ -387,60 +435,89 @@ def main():
         pool_target = min(max(10, args.max_attempts - 2), args.max_attempts)
         started_all = time.time()
         total_events = 0
+        chunk_size = max(1, int(args.batch_size))
+        max_ev = 56 if is_heritage else (80 if chosen_arch == 'baroque_motor_16th' else 68)
 
-        for attempt in range(args.max_attempts):
-            report(completed, len(selected), item=p['title'], activity='Продолжение MIDI', attempt=attempt + 1, events=0)
-            seed = cfg['seedBase'] + (30000 if is_heritage else 10000) + index * 100 + attempt
-            trial_path = trials / f'{ident}-{seed}.json'
+        for chunk_start in range(0, args.max_attempts, chunk_size):
+            chunk_attempts = list(range(chunk_start, min(args.max_attempts, chunk_start + chunk_size)))
+            loaded_records = {}
+            missing_attempts = []
+            for attempt in chunk_attempts:
+                seed = cfg['seedBase'] + (30000 if is_heritage else 10000) + index * 100 + attempt
+                trial_path = trials / f'{ident}-{seed}.json'
+                if trial_path.exists():
+                    try:
+                        t_rec = json.loads(trial_path.read_text(encoding='utf8'))
+                        loaded_records[attempt] = (seed, trial_path, t_rec['rawContinuation'], t_rec.get('generatedEvents', 56))
+                        continue
+                    except Exception:
+                        trial_path.unlink(missing_ok=True)
+                missing_attempts.append((attempt, seed, trial_path))
 
-            if trial_path.exists():
-                t_rec = json.loads(trial_path.read_text(encoding='utf8'))
-                cont_notes = t_rec['rawContinuation']
-                ev_cnt = t_rec.get('generatedEvents', 56)
-            else:
-                print('Generating short 4-bar hook', ident, 'attempt', attempt + 1, flush=True)
-                # Only 48..76 events needed for a concise, focused 4-bar core + 4-bar B candidate!
-                max_ev = 56 if is_heritage else (80 if chosen_arch == 'baroque_motor_16th' else 68)
-                cur_temp = round(0.88 + 0.014 * (attempt % 10), 3)
-                cur_topk = 22 + (attempt % 5) * 2
-                cont_notes, full_score, ev_cnt = sample_continuation(
-                    model, generate_fn, tokens, prompt_beats, max_ev, seed,
-                    progress_cb=lambda ev: report(completed, len(selected), item=p['title'], activity='Продолжение MIDI', attempt=attempt + 1, events=ev),
+            if missing_attempts:
+                first_att = missing_attempts[0][0]
+                cur_temp = round(0.89 + 0.025 * ((chunk_start // chunk_size) % 3), 3)
+                cur_topk = 24 + ((chunk_start // chunk_size) % 3) * 2
+                report(completed, len(selected), item=p['title'], activity='Продолжение MIDI', attempt=first_att + 1, events=0)
+                print(
+                    f'Generating short 4-bar hook batch {ident} attempts {first_att + 1}..{missing_attempts[-1][0] + 1} (batch={len(missing_attempts)})',
+                    flush=True,
+                )
+                batch_results = sample_continuation_batch(
+                    model,
+                    generate_fn,
+                    tokens,
+                    prompt_beats,
+                    max_ev,
+                    [sd for _, sd, _ in missing_attempts],
+                    progress_cb=lambda ev, fa=first_att: report(
+                        completed, len(selected), item=p['title'], activity='Продолжение MIDI', attempt=fa + 1, events=ev
+                    ),
                     temp=cur_temp,
                     top_k=cur_topk,
                 )
-                trial_path.with_suffix('.mid').write_bytes(MIDI.score2midi(full_score))
-                trial_path.write_text(json.dumps(dict(seed=seed, rawContinuation=cont_notes, generatedEvents=ev_cnt), indent=2), encoding='utf8')
+                for (attempt, seed, trial_path), (cont_notes, full_score, ev_cnt) in zip(missing_attempts, batch_results):
+                    trial_path.with_suffix('.mid').write_bytes(MIDI.score2midi(full_score))
+                    trial_path.write_text(
+                        json.dumps(dict(seed=seed, rawContinuation=cont_notes, generatedEvents=ev_cnt), indent=2),
+                        encoding='utf8',
+                    )
+                    loaded_records[attempt] = (seed, trial_path, cont_notes, ev_cnt)
 
-            total_events += ev_cnt
-            if is_heritage and style.get('primerNotes'):
-                # 2-bar transformed ZX heritage hook + 2-bar SkyTNT answer = crisp 4-bar core!
-                mutated_p = mutate_heritage_notes(style['primerNotes'], style, mode=style.get('seedMutation', 'none'))
-                hook_2b = [dict(n, channel=0) for n in mutated_p if n['start'] < 2 * bar]
-                ans_2b = [dict(n, start=n['start'] + 2 * bar, channel=0) for n in cont_notes if 0 <= n['start'] < 2 * bar]
-                core_a = clean_short_phrase(hook_2b + ans_2b, style, bars=4)
-                rem_b = [dict(n, start=n['start'] - 2 * bar, channel=0) for n in cont_notes if 2 * bar <= n['start'] < 6 * bar]
-                if len(rem_b) >= 8:
-                    cb = clean_short_phrase(rem_b, style, bars=4)
-                    ev_b = evaluate_short_hook(cb, style)
-                    if ev_b['valid']:
-                        candidates_b.append((ev_b['score'], seed, cb))
-            else:
-                core_a = clean_short_phrase(cont_notes, style, bars=4)
-                rem_b = [dict(n, start=n['start'] - 4 * bar, channel=0) for n in cont_notes if 4 * bar <= n['start'] < 8 * bar]
-                if len(rem_b) >= 8:
-                    cb = clean_short_phrase(rem_b, style, bars=4)
-                    ev_b = evaluate_short_hook(cb, style)
-                    if ev_b['valid']:
-                        candidates_b.append((ev_b['score'], seed, cb))
+            stop_early = False
+            for attempt in chunk_attempts:
+                seed, trial_path, cont_notes, ev_cnt = loaded_records[attempt]
+                total_events += ev_cnt
+                if is_heritage and style.get('primerNotes'):
+                    mutated_p = mutate_heritage_notes(style['primerNotes'], style, mode=style.get('seedMutation', 'none'))
+                    hook_2b = [dict(n, channel=0) for n in mutated_p if n['start'] < 2 * bar]
+                    ans_2b = [dict(n, start=n['start'] + 2 * bar, channel=0) for n in cont_notes if 0 <= n['start'] < 2 * bar]
+                    core_a = clean_short_phrase(hook_2b + ans_2b, style, bars=4)
+                    rem_b = [dict(n, start=n['start'] - 2 * bar, channel=0) for n in cont_notes if 2 * bar <= n['start'] < 6 * bar]
+                    if len(rem_b) >= 8:
+                        cb = clean_short_phrase(rem_b, style, bars=4)
+                        ev_b = evaluate_short_hook(cb, style)
+                        if ev_b['valid']:
+                            candidates_b.append((ev_b['score'], seed, cb))
+                else:
+                    core_a = clean_short_phrase(cont_notes, style, bars=4)
+                    rem_b = [dict(n, start=n['start'] - 4 * bar, channel=0) for n in cont_notes if 4 * bar <= n['start'] < 8 * bar]
+                    if len(rem_b) >= 8:
+                        cb = clean_short_phrase(rem_b, style, bars=4)
+                        ev_b = evaluate_short_hook(cb, style)
+                        if ev_b['valid']:
+                            candidates_b.append((ev_b['score'], seed, cb))
 
-            ev_a = evaluate_short_hook(core_a, style)
-            audit.append(dict(id=f'{ident}-{seed}', phraseEval=ev_a))
-            print(ident, 'attempt', attempt + 1, 'valid=', ev_a['valid'], 'score=', ev_a.get('score'), ev_a.get('reason', ''), flush=True)
-            if ev_a['valid']:
-                candidates_a.append((ev_a['score'], seed, core_a, ev_a, trial_path))
-                if len(candidates_a) >= 6 and attempt + 1 >= pool_target:
-                    break
+                ev_a = evaluate_short_hook(core_a, style)
+                audit.append(dict(id=f'{ident}-{seed}', phraseEval=ev_a))
+                print(ident, 'attempt', attempt + 1, 'valid=', ev_a['valid'], 'score=', ev_a.get('score'), ev_a.get('reason', ''), flush=True)
+                if ev_a['valid']:
+                    candidates_a.append((ev_a['score'], seed, core_a, ev_a, trial_path))
+                    if len(candidates_a) >= 6 and attempt + 1 >= pool_target:
+                        stop_early = True
+                        break
+            if stop_early:
+                break
 
         if not candidates_a and os.environ.get('MUSIC_PUBLISH_FAILED') != '1':
             missing.append(ident)
@@ -479,9 +556,8 @@ def main():
         if core_b is None:
             score_b, _ = make_b_section_primer(style)
             tok_b = model.tokenizer.tokenize(score_b)[:-1]
-            for b_try in range(4):
-                b_seed = chosen_seed + 500 + b_try
-                b_cont, _, b_ev = sample_continuation(model, generate_fn, tok_b, 0.0, 48, b_seed)
+            b_seeds = [chosen_seed + 500 + b_try for b_try in range(4)]
+            for b_cont, _, b_ev in sample_continuation_batch(model, generate_fn, tok_b, 0.0, 48, b_seeds):
                 total_events += b_ev
                 cb = clean_short_phrase(b_cont, style, bars=4)
                 ev_b = evaluate_short_hook(cb, style)

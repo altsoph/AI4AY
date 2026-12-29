@@ -143,6 +143,26 @@ ENGLISH_TITLES = {
     'saw-starfighter-gate': 'Orbital Cruiser Gate',
     'swell-meadow-pastoral': 'Evening Wind Over the Moor',
     'flute-corsair-sprint': 'Harbour Rooftop Chase',
+    'journey-aurora-express': 'Aurora Mail Express',
+    'journey-obsidian-observatory': 'Obsidian Astrolabe',
+    'journey-solstice-carillon': 'Solstice Bell Tower',
+    'journey-crimson-airship': 'Crimson Airship Regatta',
+    'journey-winter-conservatory': 'Winter Glasshouse Suite',
+    'saw-neon-switchyard': 'Magneto Switchyard',
+    'saw-cobalt-telegraph': 'Cobalt Telegraph Galop',
+    'saw-mercury-foundry': 'Mercury Piston Foundry',
+    'celesta-frost-orrery': 'Frostwork Planetarium',
+    'celesta-porcelain-polka': 'Porcelain Automaton Polka',
+    'celesta-silver-menagerie': 'Silver Paper Menagerie',
+    'cello-amber-catacombs': 'Amber Salt Catacombs',
+    'cello-ironclad-anchor': 'Ironclad Breakwater',
+    'cello-briar-gorge': 'Briar Gorge Crossing',
+    'harpsi-gilded-astrolabe': 'Gilded Library Toccata',
+    'harpsi-scarlet-chaconne': 'Scarlet Staircase Chaconne',
+    'harpsi-quicksilver-courante': 'Quicksilver Courante',
+    'swell-northern-estuary': 'Northern Tidal Estuary',
+    'swell-twilight-viaduct': 'Twilight Stone Viaduct',
+    'swell-saffron-mirage': 'Saffron Dune Caravan',
 }
 
 
@@ -247,9 +267,11 @@ def sanitize_ru_text(text):
 
 def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode, inst_prof='classic_reed_flute'):
     if meter == '6/8':
-        genre = '6/8 pastoral siciliana' if inst_prof == 'bowed_swell_echo' else '6/8 British folk jig'
+        genre = '6/8 pastoral siciliana' if inst_prof in ('bowed_swell_echo', 'music_box_celesta') else '6/8 British folk jig'
     elif meter == '3/4':
         genre = '3/4 music-box waltz' if inst_prof == 'music_box_celesta' else '3/4 courtly minuet'
+    elif meter == '2/4':
+        genre = 'Crisp 2/4 clockwork polka' if inst_prof == 'music_box_celesta' else 'Brisk 2/4 chiptune galop'
     elif float(bpm) >= 135:
         genre = 'Brisk 4/4 arcade chiptune'
     elif float(bpm) <= 101:
@@ -263,7 +285,8 @@ def build_english_brief(key, bpm, meter, source_kind, form_en, feat_mode, inst_p
         'baritone_cello_duet': 'Full register inversion: warm baritone cello lead (−1 octave, D3–F#4) singing beneath a shimmering high bell descant (B4–B5) and octave flute climax.',
         'harpsichord_consort': "Two-manual baroque harpsichord consort (8'+4' octave coupler) with 20 ms plectrum chiff transients, crisp mordents, and drumless continuo bass.",
         'bowed_swell_echo': 'Slow fade-in bowed strings envelope with 50 Hz amplitude tremolo, 4-frame portamento glides, breathing pad harmony, and lush 2-tap delay echo.',
-        'demoscene_saw_synth': 'Driven by phase-locked R13 hardware-envelope analog sawtooth synth bass, chiff-attack razor synth lead, detuned climax chorus, and 3-frame ZX drums.',
+        'demoscene_saw_synth': 'Driven by phase-locked R13 hardware-envelope analog sawtooth synth bass with syncopated octave slap, free-window R13 lead accents, detuned climax chorus, and 3-frame ZX drums.',
+        'orchestral_journey': 'Multi-ensemble chapter orchestration rotating baroque harpsichord, celesta bells, baritone cello, bowed fade-in swell, and R13 sawtooth synth across structural sections.',
     }.get(inst_prof)
 
     if prof_tex:
@@ -785,8 +808,8 @@ footer {
     <div>
       <h1 data-en="Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures"
           data-ru="Трёхканальная музыка для ZX Spectrum (AY-3-8910) из коротких нейросетевых хуков и механических игровых макроструктур">Three-channel ZX Spectrum chiptunes built from short neural hooks and mechanical game macrostructures</h1>
-      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 74–143 second seamlessly looped macrostructures, and voices them across six distinct 3-channel AY-3-8910 ensembles (50 Hz YM6 register streams rendered via cycle-accurate Ayumi emulation)."
-         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки по 11 мелодическим архетипам (SkyTNT и трансформированные мотивные зёрна по канонам классических игр ZX Spectrum 1980-х), разворачивает их в зацикленные 74–143-секундные формы и озвучивает шестью контрастными 3-канальными ансамблями чипа AY-3-8910 (регистры YM6 50 Гц, эмулятор Ayumi).">AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 74–143 second seamlessly looped macrostructures, and voices them across six distinct 3-channel AY-3-8910 ensembles (50 Hz YM6 register streams rendered via cycle-accurate Ayumi emulation).</p>
+      <p data-en="AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 49–143 second seamlessly looped macrostructures, and voices them across seven 3-channel AY-3-8910 ensemble modes (six dedicated timbral &amp; octave ensembles plus multi-ensemble chapter rotation, rendered via cycle-accurate Ayumi stereo emulation)."
+         data-ru="AI4AY генерирует локально на GPU короткие 4-тактовые символьные хуки по 11 мелодическим архетипам (SkyTNT и трансформированные мотивные зёрна по канонам классических игр ZX Spectrum 1980-х), разворачивает их в зацикленные 49–143-секундные формы и озвучивает в семи режимах ансамблей чипа AY-3-8910 (шесть контрастных темброво-октавных ансамблей и поглавная смена ансамблей, стереорендер Ayumi).">AI4AY generates concise 4-bar symbolic MIDI hooks locally on GPU across 11 melodic seed archetypes (SkyTNT and transformed motivic seeds inspired by classic 1980s ZX Spectrum games), expands them into 49–143 second seamlessly looped macrostructures, and voices them across seven 3-channel AY-3-8910 ensemble modes (six dedicated timbral &amp; octave ensembles plus multi-ensemble chapter rotation, rendered via cycle-accurate Ayumi stereo emulation).</p>
     </div>
     <div class="metrics-strip">
       <div>
@@ -794,8 +817,8 @@ footer {
         <span class="metric-lbl" data-en="Curated finalists (MP3 · YM6 · MIDI)" data-ru="Отобранных финалистов (MP3 · YM6 · MIDI)">Curated finalists (MP3 · YM6 · MIDI)</span>
       </div>
       <div>
-        <span class="metric-val">6 AY ensembles</span>
-        <span class="metric-lbl" data-en="Celesta · Baritone cello · Harpsichord · R13 saw" data-ru="Челеста · Виолончель · Клавесин · Пила R13">Celesta · Baritone cello · Harpsichord · R13 saw</span>
+        <span class="metric-val">7 AY ensemble modes</span>
+        <span class="metric-lbl" data-en="6 ensembles + chapter rotation · 24 keys" data-ru="6 ансамблей + смена по главам · 24 тональности">6 ensembles + chapter rotation · 24 keys</span>
       </div>
       <div>
         <span class="metric-val">1.7734 MHz · 50 Hz</span>
@@ -816,6 +839,16 @@ footer {
           <button type="button" data-filter="five" data-en="5★ top picks" data-ru="Только 5★">5★ top picks</button>
           <button type="button" data-filter="skytnt">SkyTNT</button>
           <button type="button" data-filter="zx-heritage" data-en="ZX Heritage" data-ru="Наследие ZX">ZX Heritage</button>
+          <select id="ensemble-filter" aria-label="Ensemble filter" style="font-size:12px;min-height:28px;padding:2px 8px">
+            <option value="all" data-en="All ensembles" data-ru="Все ансамбли">All ensembles</option>
+            <option value="orchestral_journey" data-en="Multi-ensemble" data-ru="Смена ансамблей">Multi-ensemble</option>
+            <option value="demoscene_saw_synth" data-en="R13 sawtooth synth" data-ru="Пила-бас R13">R13 sawtooth synth</option>
+            <option value="music_box_celesta" data-en="Celesta +1 oct" data-ru="Челеста +1 окт.">Celesta +1 oct</option>
+            <option value="baritone_cello_duet" data-en="Baritone cello −1 oct" data-ru="Виолончель −1 окт.">Baritone cello −1 oct</option>
+            <option value="harpsichord_consort" data-en="Harpsichord 8'+4'" data-ru="Клавесин 8'+4'">Harpsichord 8'+4'</option>
+            <option value="bowed_swell_echo" data-en="Bowed swell &amp; echo" data-ru="Смычковый swell">Bowed swell &amp; echo</option>
+            <option value="classic_reed_flute" data-en="Flute &amp; lute" data-ru="Флейта и лютня">Flute &amp; lute</option>
+          </select>
         </div>
         <span class="count-label" id="count-label"></span>
       </div>
@@ -953,6 +986,7 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
   let lang = localStorage.getItem('ai4ay-site-lang') || 'en';
   if (lang !== 'en' && lang !== 'ru') lang = 'en';
   let filter = 'all';
+  let ensembleFilter = 'all';
   const rawHash = location.hash.slice(1);
   let currentId = tracks.some(t => t.id === rawHash) ? rawHash : tracks[0].id;
 
@@ -972,6 +1006,7 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
   const formStrip = document.getElementById('form-strip');
   const langSel = document.getElementById('lang');
   const stageModeSel = document.getElementById('stage-mode');
+  const ensFilterSel = document.getElementById('ensemble-filter');
 
   let stereoCtx = null, stereoGains = null;
   function applyStereoStage(mode) {
@@ -1032,9 +1067,12 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
   }
 
   function visibleTracks() {
-    if (filter === 'five') return tracks.filter(t => t.rating >= 5);
-    if (filter === 'all') return tracks;
-    return tracks.filter(t => t.source === filter);
+    return tracks.filter(t => {
+      if (filter === 'five' && t.rating < 5) return false;
+      if (filter !== 'all' && filter !== 'five' && t.source !== filter) return false;
+      if (ensembleFilter !== 'all' && t.instrumentProfile !== ensembleFilter) return false;
+      return true;
+    });
   }
 
   function currentTrack() {
@@ -1303,6 +1341,18 @@ python main.py --open          # http://127.0.0.1:8878/</pre>
     };
   });
 
+  if (ensFilterSel) {
+    ensFilterSel.onchange = () => {
+      ensembleFilter = ensFilterSel.value;
+      const vis = visibleTracks();
+      if (vis.length && !vis.some(t => t.id === currentId)) {
+        selectTrack(vis[0].id, !audio.paused);
+      } else {
+        renderList();
+      }
+    };
+  }
+
   langSel.onchange = () => {
     lang = langSel.value;
     localStorage.setItem('ai4ay-site-lang', lang);
@@ -1364,14 +1414,93 @@ def emit_zx_files_for_track(dest: Path, tid: str, title_en: str, bpm_val: float,
     return dict(vt2_rel=vt2_rel, ayz_rel=ayz_rel, ayz_len=len(ayz_bytes), ym_len=ym_path.stat().st_size)
 
 
+def interleave_gallery_entries(entries: list[dict]) -> list[dict]:
+    """Deterministically interleave finalized gallery track dicts for maximal track-to-track contrast across all 7 ensembles, keys, meters, tempos, and forms."""
+    if len(entries) <= 2:
+        return list(entries)
+    remaining = list(entries)
+    # Open with a 5-star multi-ensemble journey or R13 demoscene sawtooth synth showcase
+    remaining.sort(key=lambda e: (
+        -int(e.get('rating', 4)),
+        0 if e.get('instrumentProfile') == 'orchestral_journey' and float(e.get('bpm', 120)) >= 130 else (
+            1 if e.get('instrumentProfile') == 'demoscene_saw_synth' and float(e.get('bpm', 120)) >= 145 else 2
+        ),
+        e['id'],
+    ))
+    ordered = [remaining.pop(0)]
+
+    while remaining:
+        n_rem = len(remaining)
+        prof_counts = collections.Counter(r.get('instrumentProfile', 'classic_reed_flute') for r in remaining)
+        src_counts = collections.Counter(r.get('source', 'skytnt') for r in remaining)
+        seen_profs = {o.get('instrumentProfile', 'classic_reed_flute') for o in ordered}
+
+        def score_cand(cand):
+            prof = cand.get('instrumentProfile', 'classic_reed_flute')
+            src = cand.get('source', 'skytnt')
+            key = cand.get('key', 'C Major')
+            mode = 'minor' if 'minor' in key.lower() else 'major'
+            meter = cand.get('meter', '4/4')
+            bpm = float(cand.get('bpm') or 120.0)
+            form = cand.get('macrostructure', '')
+            slug = extract_theme_slug(cand['id'])
+
+            # Introduce all 7 distinct AY ensemble modes across the opening 5-star tracks, then interleave proportionally
+            s = float(cand.get('rating', 4)) * 3.5
+            if prof not in seen_profs and int(cand.get('rating', 4)) >= 5:
+                s += 18.0
+            s += (prof_counts[prof] / n_rem) * 14.0
+            s += (src_counts[src] / n_rem) * 4.5
+            if meter != '4/4':
+                s += 1.4
+
+            for dist, prev in enumerate(reversed(ordered[-8:]), start=1):
+                p_prof = prev.get('instrumentProfile', 'classic_reed_flute')
+                p_key = prev.get('key', 'C Major')
+                p_mode = 'minor' if 'minor' in p_key.lower() else 'major'
+                p_meter = prev.get('meter', '4/4')
+                p_bpm = float(prev.get('bpm') or 120.0)
+                p_form = prev.get('macrostructure', '')
+                p_slug = extract_theme_slug(prev['id'])
+                p_src = prev.get('source', 'skytnt')
+
+                if slug == p_slug:
+                    s -= 48.0 / dist
+                if dist == 1 and prof == p_prof:
+                    s -= 30.0
+                elif dist <= 4 and prof == p_prof:
+                    s -= (11.0 if prof != 'classic_reed_flute' else 7.5) / dist
+                if dist <= 3:
+                    w = {1: 1.0, 2: 0.45, 3: 0.2}[dist]
+                    if key == p_key:
+                        s -= 13.0 * w
+                    if mode == p_mode:
+                        s -= 3.5 * w
+                    if form == p_form:
+                        s -= 8.0 * w
+                    if src == p_src:
+                        s -= 3.0 * w
+                    if abs(bpm - p_bpm) < 4.0 and meter == p_meter:
+                        s -= 4.5 * w
+                    if meter != p_meter and dist == 1:
+                        s += 2.2
+            return (round(s, 4), int(cand.get('rating', 4)), cand['id'])
+
+        best = max(remaining, key=score_cand)
+        remaining.remove(best)
+        ordered.append(best)
+    return ordered
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--data', type=Path, default=ROOT / 'data')
     parser.add_argument('--dest', type=Path, default=ROOT / 'gallery')
     parser.add_argument('--bitrate', default='128k')
-    parser.add_argument('--max-round', type=int, default=108, help='Highest round to include (prevents leaking an active review batch)')
+    parser.add_argument('--max-round', type=int, default=120, help='Highest round to include (prevents leaking an active review batch)')
     parser.add_argument('--reencode', action='store_true', help='Force re-rendering ACB stereo MP3 files from YM6 via Ayumi and refreshing ID3 metadata')
     parser.add_argument('--from-gallery', action='store_true', help='Rebuild directly from existing gallery/media/*.ym without requiring local data/')
+    parser.add_argument('--replace-existing', action='store_true', help='Do not retain existing frozen gallery tracks whose IDs are absent from --data')
     args = parser.parse_args()
 
     ffmpeg = find_ffmpeg()
@@ -1404,15 +1533,22 @@ def main():
         encoding='utf8',
     )
 
+    existing = load_existing_gallery_tracks(dest)
     gallery_tracks = []
     if picked:
-        expected_ids = {tid for _, _, _, tid, _, _ in picked}
+        picked_ids = {tid for _, _, _, tid, _, _ in picked}
+        retained_existing = [] if args.replace_existing else [e for e in existing if e['id'] not in picked_ids]
+        expected_ids = picked_ids | {e['id'] for e in retained_existing}
         for old_f in media_dir.iterdir():
             if old_f.stem not in expected_ids and old_f.name != 'ai4ay_z80_player.asm':
                 old_f.unlink()
 
-        # Assign chronological Roman numerals (I / II / III) to multi-version themes regardless of playlist interleaving
+        # Assign chronological Roman numerals (I / II / III) to multi-version themes across retained + newly picked
         slug_members = collections.defaultdict(list)
+        for e in retained_existing:
+            m_rnd = re.match(r'^r(\d+)-', e['id'])
+            e_rnd = int(m_rnd.group(1)) if m_rnd else 100
+            slug_members[extract_theme_slug(e['id'])].append((e_rnd, e['id']))
         for _, _, rnd, tid, _, _ in picked:
             slug_members[extract_theme_slug(tid)].append((rnd, tid))
         for slug in slug_members:
@@ -1540,8 +1676,35 @@ def main():
                     ),
                     notes=compact_notes_for_roll(gen, float(track.get('duration', 0))),
                 ))
+
+        for entry in retained_existing:
+            tid = entry['id']
+            mp3_rel = entry['files']['mp3']
+            ym_rel = entry['files']['ym']
+            mid_rel = entry['files']['midi']
+            vt2_rel = f'media/{tid}.vt2'
+            ayz_rel = f'media/{tid}.ayz'
+            if not (dest / vt2_rel).exists() or not (dest / ayz_rel).exists():
+                zx_info = emit_zx_files_for_track(dest, tid, entry['titleEn'], float(entry['bpm']), entry['meter'], entry.get('formSummary', ''))
+            else:
+                zx_info = dict(vt2_rel=vt2_rel, ayz_rel=ayz_rel, ayz_len=(dest / ayz_rel).stat().st_size, ym_len=(dest / ym_rel).stat().st_size)
+            upd = dict(entry)
+            upd['stereo'] = 'ACB'
+            upd['ymBytes'] = zx_info['ym_len']
+            upd['ayzBytes'] = zx_info['ayz_len']
+            upd['files'] = dict(mp3=mp3_rel, ym=ym_rel, vt2=zx_info['vt2_rel'], ayz=zx_info['ayz_rel'], z80Asm=z80_asm_rel, midi=mid_rel)
+            upd['sha256'] = dict(
+                mp3=sha256_file(dest / mp3_rel),
+                ym=sha256_file(dest / ym_rel),
+                vt2=sha256_file(dest / zx_info['vt2_rel']),
+                ayz=sha256_file(dest / zx_info['ayz_rel']),
+                z80Asm=sha256_file(dest / z80_asm_rel),
+                midi=sha256_file(dest / mid_rel),
+            )
+            gallery_tracks.append(upd)
+
+        gallery_tracks = interleave_gallery_entries(gallery_tracks)
     else:
-        existing = load_existing_gallery_tracks(dest)
         if not existing:
             raise SystemExit('No selected finalists found in data/ or existing gallery/.')
         with tempfile.TemporaryDirectory(prefix='ai4ay-gal-wav-') as tmp_wav_dir:
@@ -1623,11 +1786,15 @@ def main():
     html_out = HTML_TEMPLATE.replace('__GALLERY_JSON__', embedded_json).replace('__FINALIST_COUNT__', str(len(gallery_tracks)))
     (dest / 'index.html').write_text(html_out, encoding='utf8')
 
+    n_five = sum(1 for t in gallery_tracks if int(t.get('rating', 0)) >= 5)
+    n_four = len(gallery_tracks) - n_five
+    n_keys = len({t.get('key') for t in gallery_tracks})
+    n_forms = len({t.get('macrostructure') for t in gallery_tracks})
     readme_md = (
         '# AI4AY Static Showcase & Finalists Gallery\n\n'
         'Live on GitHub Pages: **https://altsoph.github.io/AI4AY/**\n\n'
-        f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions** (`15 × 5★` and `5 × 4★`, zero duplicate seeds).\n\n'
-        '- Covers **6 distinct AY-3-8910 instrument & octave ensembles** (celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8\'+4\'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass, and singing flute & lute) plus multi-ensemble chapter orchestration across **9 classic ZX Spectrum macrostructures**, 16 keys, and `94–150 BPM`.\n'
+        f'English-first (`EN / RU`) project overview and interactive listening room featuring **{len(gallery_tracks)} curated 3-channel AY-3-8910 compositions** (`{n_five} × 5★` and `{n_four} × 4★`, zero duplicate seeds).\n\n'
+        f'- Covers **7 AY-3-8910 ensemble modes** (`6` dedicated instrument & octave ensembles — celesta `+1 oct`, baritone cello `−1 oct` + high bells, baroque `8\'+4\'` harpsichord with 20 ms plectrum chiff, bowed fade-in swell & tremolo, phase-locked `R13` analog sawtooth synth bass with octave slap & free-window `R13` lead accents, and singing flute & lute — plus **multi-ensemble chapter rotation**) across **{n_forms} classic ZX Spectrum macrostructures**, **{n_keys} keys**, 4 meters (`4/4`, `3/4`, `6/8`, `2/4`), and `94–150 BPM`.\n'
         '- Open **[index.html](index.html)** directly in any browser (works offline via `file://` or on GitHub Pages, with project architecture notes, live 3-channel piano roll, stereo stage switch, clickable macrostructure sections, and loop).\n'
         '- `media/*.mp3` — cycle-accurate ACB stereo AY-3-8910 renders via Ayumi (1.7734 MHz ZX Spectrum clock).\n'
         '- `media/*.ym` — 50 Hz `YM6` hardware register streams for ZX Spectrum / Atari ST / YM players.\n'

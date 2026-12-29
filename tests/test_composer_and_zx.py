@@ -325,6 +325,40 @@ class ComposerAndHardwareTests(unittest.TestCase):
             finally:
                 jobs.close()
 
+    def test_2_4_meter_and_synergy_rich_harmony(self):
+        core_2_4 = [
+            dict(channel=0, pitch=68, start=0.0, duration=0.5, velocity=86),
+            dict(channel=0, pitch=71, start=0.5, duration=0.5, velocity=84),
+            dict(channel=0, pitch=73, start=1.0, duration=1.0, velocity=88),
+            dict(channel=0, pitch=75, start=2.0, duration=0.5, velocity=85),
+            dict(channel=0, pitch=73, start=2.5, duration=0.5, velocity=83),
+            dict(channel=0, pitch=71, start=3.0, duration=0.5, velocity=84),
+            dict(channel=0, pitch=70, start=3.5, duration=0.5, velocity=82),
+            dict(channel=0, pitch=68, start=4.0, duration=0.5, velocity=86),
+            dict(channel=0, pitch=71, start=4.5, duration=0.5, velocity=84),
+            dict(channel=0, pitch=75, start=5.0, duration=1.0, velocity=89),
+            dict(channel=0, pitch=73, start=6.0, duration=0.5, velocity=85),
+            dict(channel=0, pitch=71, start=6.5, duration=0.5, velocity=84),
+            dict(channel=0, pitch=68, start=7.0, duration=1.0, velocity=88),
+        ]
+        st = base_style(
+            key='Ab Minor',
+            root=68,
+            scale=[0, 2, 3, 5, 7, 8, 10],
+            meter=[2, 4],
+            bpm=136,
+            instrumentProfile='demoscene_saw_synth',
+            featureMode='synergy',
+            richHarmony=True,
+            form='bubble_layer_passacaglia',
+        )
+        piece = compose_full_piece(core_2_4, None, st, index=1)
+        self.assertTrue(piece['qc']['pass'], piece['qc']['reasons'])
+        self.assertTrue(any(d['kind'] == 'chip_snare' for d in piece['drums']), '2/4 synergy groove must emit chip_snare offbeats')
+        insts = {n.get('inst') for n in piece['notes']}
+        self.assertIn('bass_hw_saw', insts)
+        self.assertIn('bass_bouncy', insts)
+
     def test_i18n_coverage_and_gallery_stereo_zx_artifacts(self):
         catalog = json.loads((ROOT / 'app/i18n.json').read_text(encoding='utf8'))
         for fn in ('ai4ay.html', 'workbench-controls.html', 'track-export.html', 'method.html'):
@@ -334,21 +368,34 @@ class ComposerAndHardwareTests(unittest.TestCase):
                 self.assertIsNone(re.search(r'[\u0400-\u04ff]', catalog[key]), f'Cyrillic leak in {key}: {catalog[key]}')
 
         tjson = json.loads((ROOT / 'gallery/tracks.json').read_text(encoding='utf8'))
-        self.assertEqual(tjson['count'], 20)
-        for tr in tjson['tracks']:
+        self.assertEqual(tjson['count'], 40)
+        self.assertEqual(tjson['count'], len(tjson['tracks']))
+        tracks = tjson['tracks']
+        self.assertEqual(len({tr['seed'] for tr in tracks}), 40, 'All 40 gallery tracks must have unique seeds')
+        self.assertEqual(len({tr['key'] for tr in tracks}), 24, 'All 24 major & minor keys must be covered')
+        self.assertEqual({tr['meter'] for tr in tracks}, {'4/4', '3/4', '6/8', '2/4'})
+        self.assertEqual(len({tr['instrumentProfile'] for tr in tracks[:7]}), 7, 'Opening 7 gallery tracks must introduce all 7 AY ensemble modes')
+        self.assertTrue(all(tr['rating'] == 5 for tr in tracks[:7]), 'Opening 7 gallery tracks must all be 5-star picks')
+
+        prof_counts = {}
+        for tr in tracks:
+            prof_counts[tr['instrumentProfile']] = prof_counts.get(tr['instrumentProfile'], 0) + 1
             self.assertEqual(tr.get('stereo'), 'ACB')
             self.assertLess(tr['ayzBytes'], tr['ymBytes'] // 2)
             for role in ('mp3', 'ym', 'vt2', 'ayz', 'z80Asm', 'midi'):
                 self.assertIn(role, tr['files'])
                 self.assertTrue((ROOT / 'gallery' / tr['files'][role]).is_file(), tr['files'][role])
+        self.assertEqual(len(prof_counts), 7)
+        self.assertTrue(all(c >= 5 for c in prof_counts.values()), prof_counts)
 
         ffprobe = shutil.which('ffprobe')
         if ffprobe:
-            first_mp3 = ROOT / 'gallery' / tjson['tracks'][0]['files']['mp3']
-            probe = json.loads(subprocess.check_output([ffprobe, '-v', 'quiet', '-show_streams', '-of', 'json', str(first_mp3)]))
-            st = probe['streams'][0]
-            self.assertEqual(st['channels'], 2)
-            self.assertEqual(st['sample_rate'], '44100')
+            for sample_tr in (tracks[0], tracks[-1]):
+                mp3_p = ROOT / 'gallery' / sample_tr['files']['mp3']
+                probe = json.loads(subprocess.check_output([ffprobe, '-v', 'quiet', '-show_streams', '-of', 'json', str(mp3_p)]))
+                st = probe['streams'][0]
+                self.assertEqual(st['channels'], 2)
+                self.assertEqual(st['sample_rate'], '44100')
 
 
 if __name__ == '__main__':

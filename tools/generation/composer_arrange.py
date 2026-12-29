@@ -801,6 +801,13 @@ def arrange_three_channels(melody, chords, style, length, texture='lute_wave', b
                     (3.0, 0.5, base_low + fifth_iv, 74),
                     (3.5, 0.5, appr, 79),
                 ]
+            elif dur >= 2.0 - 1e-5:
+                appr_2 = ((nxt_low - 1) if nxt_low >= base_low else (nxt_low + 1)) if feature_mode == 'synergy' else (base_low + fifth_iv)
+                cells = [
+                    (0.0, 0.75, base_low, 84),
+                    (0.75, 0.75, base_low + 12, 78),
+                    (1.5, dur - 1.5, appr_2, 77),
+                ]
             else:
                 cells = [(0.0, dur, base_low, 80)]
             for off, cdur, cp, cvel in cells:
@@ -1139,7 +1146,7 @@ def apply_chamber_intro_drop(arr, drm, style, profile_name='classic_reed_flute')
             n['velocity'] = min(n.get('velocity', 68), 60)
         kept.append(n)
     drums = [copy.deepcopy(d) for d in drm if d['start'] >= 4 * bar - 1e-5]
-    if bar >= 3.0:
+    if bar >= 2.0:
         home_low = 36 + (root % 12) - (12 if 36 + (root % 12) > 46 else 0)
         b_inst = 'bass_bouncy'
         if profile_name == 'music_box_celesta':
@@ -1409,6 +1416,8 @@ def apply_chipfx_block(arr, drm, melody, chords, style, sec_len, blk):
                 drums_out.append(dict(start=b0 + 1.5, kind='chip_snare', channel=1))
             elif style['meter'] == [3, 4]:
                 drums_out.append(dict(start=b0 + 2.0, kind='chip_snare', channel=1))
+            elif style['meter'] == [2, 4]:
+                drums_out.append(dict(start=b0 + 1.0, kind='chip_snare', channel=1))
 
     cleaned_all = sanitize_echo_clashes(lead_out + ch1_out + ch2_in, chords=chords)
     return cleaned_all, sorted(drums_out, key=lambda x: x['start'])
@@ -1979,7 +1988,7 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
     pitch_range = (work_style.get('pitchRange', [60, 79])[0], min(work_style.get('pitchRange', [60, 79])[1], 80))
 
     feature_mode = work_style.get('featureMode', 'synergy')
-    rich_harm = (feature_mode == 'harmony')
+    rich_harm = (feature_mode == 'harmony') or bool(work_style.get('richHarmony'))
     profile_name = choose_instrument_profile(work_style, index=index)
     work_style['instrumentProfile'] = profile_name
     profile_cfg = INSTRUMENT_PROFILES[profile_name]
@@ -2100,6 +2109,8 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                     arr_blk, drm_blk = apply_layer_stage(arr_blk, drm_blk, blk['layer'], blk_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor:
                     arr_blk, drm_blk = apply_chamber_intro_drop(arr_blk, drm_blk, blk_style, profile_name=blk_profile)
+            elif feature_mode == 'harmony':
+                arr_blk, drm_blk = apply_instrument_profile_block(arr_blk, drm_blk, ch_blk, blk_style, sec_len, blk, work_style['root'] + s1, work_style['scale'], blk_profile)
             if blk.get('registerSwap') == 'baritone_bells' and blk_profile != 'baritone_cello_duet':
                 arr_blk, drm_blk = apply_baritone_bells_swap(arr_blk, drm_blk, ch_blk, blk_style, sec_len)
             for n in arr_blk:
@@ -2147,6 +2158,8 @@ def compose_full_piece(core_a_raw, core_b_raw, style, index=0, chroma_a=None, ch
                     arr, drm = apply_layer_stage(arr, drm, blk['layer'], blk_style, sec_len)
                 elif feature_mode == 'synergy' and blk_idx == 0 and not has_loop_anchor and blk_bars == 8:
                     arr, drm = apply_chamber_intro_drop(arr, drm, blk_style, profile_name=blk_profile)
+            elif feature_mode == 'harmony':
+                arr, drm = apply_instrument_profile_block(arr, drm, ch_t, blk_style, sec_len, blk, cur_root, cur_scale, blk_profile)
             if blk.get('registerSwap') == 'baritone_bells' and blk_profile != 'baritone_cello_duet':
                 arr, drm = apply_baritone_bells_swap(arr, drm, ch_t, blk_style, sec_len)
 

@@ -19,6 +19,10 @@ def sampler(model, style):
         'mask[b, mask_ids] = 1',
         'filtered_ids = [v for v in mask_ids if i == 0 or param_name not in allowed or v in allowed[param_name]]\n                        mask_ids = filtered_ids or mask_ids\n                        mask[b, mask_ids] = 1',
     )
+    source = source.replace(
+        'len(tokenizer.events[event_names[b]]) == i',
+        'len(tokenizer.events[event_names[b]]) <= i',
+    )
     tokenizer = model.tokenizer
     expressive = style.get('expressiveSampler', True)
     scale_set = set(style['scale'])
